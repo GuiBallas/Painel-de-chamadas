@@ -48,7 +48,7 @@ $("addTer").onclick=()=>{const n=$("novaTer").value.trim();if(n){add("terapeutas
 $("chegou").onclick=async()=>{
   const nome=$("nome").value.trim(),t=ters.find(x=>x.id===$("ter").value);
   if(!nome||!t){alert("Informe o nome da criança e a terapeuta.");return}
-  await add("chamadas",{crianca:nome,terapeutaId:t.id,terapeutaNome:t.nome,status:"aguardando",chegouEm:Date.now()});
+  await add("chamadas",{crianca:nome,terapeutaId:t.id,terapeutaNome:t.nome,status:"aguardando",chegouEm:Date.now(),avisoTs:Date.now()});
   ntfy(t.nome,"Criança chegou",`${nome} chegou e está aguardando.`);
   $("nome").value="";$("nome").focus();
 };
@@ -66,10 +66,13 @@ function desenhar(){
     d.innerHTML=`<div><b></b><small></small></div><span class="tag ${c.status}">${rotulo[c.status]}</span>`;
     d.querySelector("b").textContent=c.crianca;d.querySelector("small").textContent=`${c.terapeutaNome} · chegou ${hora}`;
     const acoes=document.createElement("div");acoes.className="row";
+    const avisar=document.createElement("button");avisar.textContent="🔔 Avisar terapeuta";
+    avisar.onclick=()=>{patch("chamadas",c.id,{avisoTs:Date.now()});ntfy(c.terapeutaNome,"Criança chegou",`${c.crianca} está aguardando.`);
+      avisar.textContent="✅ Aviso enviado";setTimeout(()=>avisar.textContent="🔔 Avisar terapeuta",1500)};
     const chamar=document.createElement("button");chamar.className="warn";chamar.textContent=c.status==="chamando"?"🔊 Chamar de novo":"🔊 Chamar na TV";
     chamar.onclick=()=>patch("chamadas",c.id,{status:"chamando",chamadaTs:Date.now(),destino:$("destino").value});
     const fim=document.createElement("button");fim.className="ghost";fim.textContent="Finalizar";fim.onclick=()=>patch("chamadas",c.id,{status:"finalizado"});
-    acoes.append(chamar,fim);d.append(acoes);box.append(d);
+    acoes.append(avisar,chamar,fim);d.append(acoes);box.append(d);
   });
 }
 $("limpar").onclick=()=>chamadas.filter(c=>c.status==="finalizado").forEach(c=>remove("chamadas",c.id));

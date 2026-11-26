@@ -28,7 +28,7 @@ import {NTFY_PREFIXO} from "./config.js";
 import {listen,patch,MODO,slug} from "./store.js";
 const $=id=>document.getElementById(id);
 if(MODO==="local")$("modo").innerHTML='<div class="aviso">⚠️ Modo teste (sem Firebase): só funciona neste navegador.</div>';
-let ters=[],meu=localStorage.getItem("terapeutaId"),vistos=new Set(),primeira=true,reg=null,beepCtx=null;
+let ters=[],meu=localStorage.getItem("terapeutaId"),vistos=new Map(),primeira=true,reg=null,beepCtx=null;
 
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").then(r=>reg=r).catch(()=>{});
 
@@ -52,7 +52,7 @@ function bip(){if(!beepCtx)return;const t=beepCtx.currentTime,o=beepCtx.createOs
 async function avisar(c){
   navigator.vibrate?.([300,150,300,150,600]);bip();
   if("Notification" in window&&Notification.permission==="granted"){
-    const o={body:`${c.crianca} chegou e está aguardando.`,vibrate:[300,150,300,150,600],tag:c.id,requireInteraction:true};
+    const o={body:`${c.crianca} chegou e está aguardando.`,vibrate:[300,150,300,150,600],tag:c.id,renotify:true,requireInteraction:true};
     try{reg?await reg.showNotification("Criança chegou",o):new Notification("Criança chegou",o)}catch{}
   }
 }
@@ -60,7 +60,7 @@ async function avisar(c){
 listen("chamadas",l=>{
   const hoje=new Date().setHours(0,0,0,0);
   const minhas=l.filter(c=>c.terapeutaId===meu&&(c.chegouEm||0)>=hoje&&c.status!=="finalizado").sort((a,b)=>a.chegouEm-b.chegouEm);
-  minhas.forEach(c=>{if(!vistos.has(c.id)){vistos.add(c.id);if(!primeira&&c.status==="aguardando")avisar(c)}});
+  minhas.forEach(c=>{const k=c.avisoTs||c.chegouEm;if(vistos.get(c.id)!==k){vistos.set(c.id,k);if(!primeira&&c.status!=="atendimento")avisar(c)}});
   primeira=false;
   const box=$("lista");box.innerHTML="";
   if(!minhas.length){box.innerHTML='<div class="vazio">Nenhuma criança aguardando.</div>';return}
