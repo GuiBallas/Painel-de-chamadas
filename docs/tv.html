@@ -52,12 +52,12 @@ $("btn").onclick=async()=>{
 };
 
 const anunciadas=new Map(); let primeira=true; const abertura=Date.now();
-function anunciar(c){
+function anunciar(c,mudo){
   const dest=c.destino||"à recepção";
   const el=$("atual");el.className="chamada pisca";
   el.innerHTML=`<div class="lbl">Chamando</div><div class="nome"></div><div class="dest"></div>`;
   el.querySelector(".nome").textContent=c.crianca;el.querySelector(".dest").textContent="Dirija-se "+dest;
-  if(somOk){gongo();setTimeout(()=>falar(`${c.crianca}, por favor, dirija-se ${dest}.`),1500)}
+  if(somOk&&!mudo){gongo();setTimeout(()=>falar(`${c.crianca}, por favor, dirija-se ${dest}.`),1500)}
 }
 listen("chamadas",lista=>{
   const hoje=new Date().setHours(0,0,0,0);
@@ -73,7 +73,7 @@ listen("chamadas",lista=>{
   });
   primeira=false;
   if(!chamando.length){$("atual").className="espera";$("atual").textContent="Aguardando chamadas…"}
-  else if(!$("atual").classList.contains("chamada")){anunciar(chamando[0])}
+  else if(!$("atual").classList.contains("chamada")){anunciar(chamando[0],true)}
   const rec=doDia.filter(c=>c.chamadaTs&&c.status!=="chamando").sort((a,b)=>b.chamadaTs-a.chamadaTs).slice(0,5);
   $("hist").innerHTML=rec.length?"<span>Últimas:</span>":"";
   rec.forEach(c=>{const s=document.createElement("b");s.textContent=c.crianca;$("hist").append(s)});
