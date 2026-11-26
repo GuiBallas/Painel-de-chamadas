@@ -1,9 +1,9 @@
 # Painel de Chamadas
 
-Sistema genérico (clínica, escola, consultório…) para chamar pessoas por uma TV e avisar profissionais no celular.
+Sistema genérico para chamar pessoas por uma TV e avisar profissionais no celular.
 
 ## Como funciona
-- **Local**: cada clínica/espaço é um "local", com nome e um **código** (ex.: `QAP6-NNMP`). Os dados de um local ficam separados dos outros.
+- **Local**: cada espaço é um "local", com nome e um **código** (ex.: `QAP6-NNMP`). Os dados de um local ficam separados dos outros.
 - **📺 Painel (TV)**: digita só o código do local. Mostra e fala as chamadas.
 - **🧾 Recepção**: login (e-mail + senha). Cadastra terapias, terapeutas e crianças; registra chegada, avisa a terapeuta, chama na TV.
 - **🩺 Terapeuta**: login (e-mail + senha). Vê só as próprias crianças e recebe aviso (vibra) no celular.
