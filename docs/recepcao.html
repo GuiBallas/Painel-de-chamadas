@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Recepção</title><link rel="stylesheet" href="style.css"></head>
+<body>
+<header><h1>🧾 Recepção</h1><a href="index.html">início</a></header>
+<main>
+  <div id="modo"></div>
+  <div class="card">
+    <h2>1. Criança chegou</h2>
+    <label>Nome da criança (como deve ser falado)</label>
+    <input id="nome" placeholder="Ex.: Pedro" autocomplete="off">
+    <label>Terapeuta</label>
+    <select id="ter"></select>
+    <div class="row" style="margin-top:12px"><button class="ok" id="chegou">Avisar terapeuta: chegou</button></div>
+    <details style="margin-top:12px"><summary>Cadastrar terapeuta</summary>
+      <div class="row" style="margin-top:8px"><input id="novaTer" placeholder="Nome da terapeuta"><button id="addTer">Adicionar</button></div>
+      <div id="listaTer" style="margin-top:8px"></div>
+    </details>
+  </div>
+  <div class="card">
+    <h2>2. Crianças de hoje</h2>
+    <label>Mensagem na TV</label>
+    <select id="destino"><option value="à recepção">dirija-se à recepção</option><option value="à sala de espera">dirija-se à sala de espera</option><option value="à sala de atendimento">dirija-se à sala de atendimento</option></select>
+    <div id="lista" style="margin-top:12px"></div>
+    <button class="ghost" id="limpar">Limpar finalizadas</button>
+  </div>
+</main>
+<script type="module">
+import {CLINICA,NTFY_PREFIXO} from "./config.js";
+import {listen,add,patch,remove,MODO,slug} from "./store.js";
+const $=id=>document.getElementById(id);
+if(MODO==="local")$("modo").innerHTML='<div class="aviso">⚠️ Modo teste (sem Firebase): só funciona neste navegador.</div>';
+let ters=[],chamadas=[];
+
+function ntfy(terapeuta,titulo,msg){
+  // Push no celular via ntfy.sh (gratuito). JSON mantém acentos corretos.
+  fetch("https://ntfy.sh/",{method:"POST",body:JSON.stringify({
+    topic:`${NTFY_PREFIXO}-${slug(terapeuta)}`,title:titulo,message:msg,priority:5,tags:["bell"]})}).catch(()=>{});
+}
+
+listen("terapeutas",l=>{ters=l.sort((a,b)=>a.nome.localeCompare(b.nome));
+  $("ter").innerHTML=ters.length?ters.map(t=>`<option value="${t.id}">${t.nome.replace(/</g,"&lt;")}</option>`).join(""):'<option value="">(cadastre uma terapeuta abaixo)</option>';
+  $("listaTer").innerHTML="";ters.forEach(t=>{const d=document.createElement("div");d.className="item";d.innerHTML="<span></span>";d.firstChild.textContent=t.nome;
+    const b=document.createElement("button");b.className="ghost";b.textContent="Remover";b.onclick=()=>confirm("Remover "+t.nome+"?")&&remove("terapeutas",t.id);d.append(b);$("listaTer").append(d)});
+});
+$("addTer").onclick=()=>{const n=$("novaTer").value.trim();if(n){add("terapeutas",{nome:n});$("novaTer").value=""}};
+
+$("chegou").onclick=async()=>{
+  const nome=$("nome").value.trim(),t=ters.find(x=>x.id===$("ter").value);
+  if(!nome||!t){alert("Informe o nome da criança e a terapeuta.");return}
+  await add("chamadas",{crianca:nome,terapeutaId:t.id,terapeutaNome:t.nome,status:"aguardando",chegouEm:Date.now()});
+  ntfy(t.nome,"Criança chegou",`${nome} chegou e está aguardando.`);
+  $("nome").value="";$("nome").focus();
+};
+
+listen("chamadas",l=>{chamadas=l;desenhar()});
+const rotulo={aguardando:"Aguardando",chamando:"Chamando na TV",atendimento:"Em atendimento",finalizado:"Finalizado"};
+function desenhar(){
+  const hoje=new Date().setHours(0,0,0,0);
+  const doDia=chamadas.filter(c=>(c.chegouEm||0)>=hoje&&c.status!=="finalizado").sort((a,b)=>a.chegouEm-b.chegouEm);
+  const box=$("lista");box.innerHTML="";
+  if(!doDia.length){box.innerHTML='<div class="vazio">Nenhuma criança na fila.</div>';return}
+  doDia.forEach(c=>{
+    const d=document.createElement("div");d.className="item";
+    const hora=new Date(c.chegouEm).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"});
+    d.innerHTML=`<div><b></b><small></small></div><span class="tag ${c.status}">${rotulo[c.status]}</span>`;
+    d.querySelector("b").textContent=c.crianca;d.querySelector("small").textContent=`${c.terapeutaNome} · chegou ${hora}`;
+    const acoes=document.createElement("div");acoes.className="row";
+    const chamar=document.createElement("button");chamar.className="warn";chamar.textContent=c.status==="chamando"?"🔊 Chamar de novo":"🔊 Chamar na TV";
+    chamar.onclick=()=>patch("chamadas",c.id,{status:"chamando",chamadaTs:Date.now(),destino:$("destino").value});
+    const fim=document.createElement("button");fim.className="ghost";fim.textContent="Finalizar";fim.onclick=()=>patch("chamadas",c.id,{status:"finalizado"});
+    acoes.append(chamar,fim);d.append(acoes);box.append(d);
+  });
+}
+$("limpar").onclick=()=>chamadas.filter(c=>c.status==="finalizado").forEach(c=>remove("chamadas",c.id));
+</script></body></html>

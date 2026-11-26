@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Terapeuta</title><link rel="stylesheet" href="style.css"></head>
+<body>
+<header><h1>🩺 Terapeuta</h1><a href="index.html">início</a></header>
+<main>
+  <div id="modo"></div>
+  <div class="card" id="escolha">
+    <h2>Quem é você?</h2>
+    <select id="ter"></select>
+    <div class="row" style="margin-top:12px"><button id="ok">Entrar</button></div>
+  </div>
+  <div id="painel" hidden>
+    <div class="card">
+      <div class="row"><b id="quem"></b><button class="ghost" id="trocar">Trocar</button></div>
+      <div class="row" style="margin-top:10px"><button id="avisos">🔔 Ativar avisos neste celular</button></div>
+      <details style="margin-top:12px"><summary>Avisos com a tela bloqueada (recomendado)</summary>
+        <p>Instale o app gratuito <b>ntfy</b> (Android/iPhone), toque em “+” e assine o tópico:</p>
+        <p><code id="topico" style="user-select:all;word-break:break-all"></code></p>
+        <p>Em <i>ntfy → Configurações do tópico</i>, deixe vibração e “ignorar Não Perturbe” ligados.</p>
+      </details>
+    </div>
+    <div class="card"><h2>Minhas crianças</h2><div id="lista"></div></div>
+  </div>
+</main>
+<script type="module">
+import {NTFY_PREFIXO} from "./config.js";
+import {listen,patch,MODO,slug} from "./store.js";
+const $=id=>document.getElementById(id);
+if(MODO==="local")$("modo").innerHTML='<div class="aviso">⚠️ Modo teste (sem Firebase): só funciona neste navegador.</div>';
+let ters=[],meu=localStorage.getItem("terapeutaId"),vistos=new Set(),primeira=true,reg=null,beepCtx=null;
+
+if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").then(r=>reg=r).catch(()=>{});
+
+listen("terapeutas",l=>{ters=l.sort((a,b)=>a.nome.localeCompare(b.nome));
+  $("ter").innerHTML=ters.map(t=>`<option value="${t.id}">${t.nome.replace(/</g,"&lt;")}</option>`).join("")||'<option value="">(nenhuma cadastrada — peça à recepção)</option>';
+  if(meu)$("ter").value=meu;entrar()});
+$("ok").onclick=()=>{meu=$("ter").value;if(meu){localStorage.setItem("terapeutaId",meu);entrar()}};
+$("trocar").onclick=()=>{localStorage.removeItem("terapeutaId");meu=null;entrar()};
+function entrar(){
+  const t=ters.find(x=>x.id===meu);
+  $("escolha").hidden=!!t;$("painel").hidden=!t;
+  if(t){$("quem").textContent=t.nome;$("topico").textContent=`${NTFY_PREFIXO}-${slug(t.nome)}`}
+}
+
+$("avisos").onclick=async()=>{
+  beepCtx=new (window.AudioContext||window.webkitAudioContext)();beepCtx.resume();
+  if("Notification" in window){const p=await Notification.requestPermission();$("avisos").textContent=p==="granted"?"✅ Avisos ativados":"❌ Permissão negada"}
+  navigator.vibrate?.(200);
+};
+function bip(){if(!beepCtx)return;const t=beepCtx.currentTime,o=beepCtx.createOscillator(),g=beepCtx.createGain();o.frequency.value=880;g.gain.setValueAtTime(.5,t);g.gain.exponentialRampToValueAtTime(.001,t+.6);o.connect(g).connect(beepCtx.destination);o.start(t);o.stop(t+.7)}
+async function avisar(c){
+  navigator.vibrate?.([300,150,300,150,600]);bip();
+  if("Notification" in window&&Notification.permission==="granted"){
+    const o={body:`${c.crianca} chegou e está aguardando.`,vibrate:[300,150,300,150,600],tag:c.id,requireInteraction:true};
+    try{reg?await reg.showNotification("Criança chegou",o):new Notification("Criança chegou",o)}catch{}
+  }
+}
+
+listen("chamadas",l=>{
+  const hoje=new Date().setHours(0,0,0,0);
+  const minhas=l.filter(c=>c.terapeutaId===meu&&(c.chegouEm||0)>=hoje&&c.status!=="finalizado").sort((a,b)=>a.chegouEm-b.chegouEm);
+  minhas.forEach(c=>{if(!vistos.has(c.id)){vistos.add(c.id);if(!primeira&&c.status==="aguardando")avisar(c)}});
+  primeira=false;
+  const box=$("lista");box.innerHTML="";
+  if(!minhas.length){box.innerHTML='<div class="vazio">Nenhuma criança aguardando.</div>';return}
+  minhas.forEach(c=>{
+    const d=document.createElement("div");d.className="item";
+    const hora=new Date(c.chegouEm).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"});
+    d.innerHTML=`<div><b></b><small>chegou ${hora}</small></div><span class="tag ${c.status}">${c.status==="atendimento"?"Em atendimento":c.status==="chamando"?"Chamando":"Aguardando"}</span>`;
+    d.querySelector("b").textContent=c.crianca;
+    const acoes=document.createElement("div");
+    if(c.status!=="atendimento"){const b=document.createElement("button");b.className="ok";b.textContent="Iniciar atendimento";b.onclick=()=>patch("chamadas",c.id,{status:"atendimento"});acoes.append(b)}
+    else{const b=document.createElement("button");b.className="ghost";b.textContent="Finalizar";b.onclick=()=>patch("chamadas",c.id,{status:"finalizado"});acoes.append(b)}
+    d.append(acoes);box.append(d);
+  });
+});
+</script></body></html>

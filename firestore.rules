@@ -1,0 +1,9 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Versão inicial: só as duas coleções do sistema, sem login.
+    // Não guarde dados sensíveis (laudos, CPF...) aqui. Próximo passo: adicionar login.
+    match /chamadas/{id}    { allow read, write: if true; }
+    match /terapeutas/{id}  { allow read, write: if true; }
+  }
+}

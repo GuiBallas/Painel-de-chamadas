@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Painel da Clínica</title><link rel="stylesheet" href="style.css"></head>
+<body>
+<header><h1 id="t">Painel da Clínica</h1></header>
+<main>
+  <div id="modo"></div>
+  <div class="links">
+    <a href="tv.html"><b>📺 TV da recepção</b>Abra na Smart TV. Fala o nome da criança.</a>
+    <a href="recepcao.html"><b>🧾 Recepção</b>Registrar chegada e chamar na TV.</a>
+    <a href="terapeuta.html"><b>🩺 Terapeuta</b>Receber aviso de que a criança chegou (celular).</a>
+  </div>
+</main>
+<script type="module">
+import {CLINICA} from "./config.js"; import {MODO} from "./store.js";
+document.getElementById("t").textContent=CLINICA;
+if(MODO==="local")document.getElementById("modo").innerHTML='<div class="aviso">⚠️ <b>Modo teste</b>: os painéis só conversam entre si no mesmo navegador. Configure o Firebase em <code>config.js</code> (veja o LEIAME) para funcionar entre TV, recepção e celulares.</div>';
+</script></body></html>
