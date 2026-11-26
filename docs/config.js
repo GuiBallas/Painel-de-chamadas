@@ -1,16 +1,10 @@
 // ============================================================
-//  CONFIGURAÇÃO DA CLÍNICA  (edite só este arquivo)
+//  Painel de Chamadas — configuração técnica (Firebase)
+//  O nome do local (clínica etc.) NÃO fica aqui: cada local
+//  é criado pela tela "Criar meu local" e guardado no banco.
 // ============================================================
-export const CLINICA = "Clínica de Terapia";
+export const APP_NOME = "Painel de Chamadas";
 
-// Prefixo SECRETO dos avisos no celular (ntfy). Troque por algo
-// aleatório e longo, ex.: "clinica-k8f3x9q2m7". Quem souber isso
-// consegue receber os avisos, então não divulgue.
-export const NTFY_PREFIXO = "clinica-60e05b929f0b";
-
-// Firebase (banco de dados em tempo real, gratuito).
-// Enquanto estiver vazio, o site funciona em "modo teste"
-// (só no mesmo navegador/computador). Veja o LEIAME.md.
 export const FIREBASE = {
   apiKey: "AIzaSyB4BerpGy7kakcnkOk2oEkaJj9d8rK_ukA",
   authDomain: "painel-599ed.firebaseapp.com",

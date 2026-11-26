@@ -1,52 +1,86 @@
-// Camada de dados: Firebase (tempo real entre aparelhos) ou modo teste local.
+// Camada de dados + login.
+//  • Firebase (produção): Authentication (e-mail/senha) + Firestore.
+//  • Modo teste local (sem projectId): tudo no navegador, só para experimentar.
 import { FIREBASE } from "./config.js";
 
 export const MODO = FIREBASE && FIREBASE.projectId ? "firebase" : "local";
 let impl;
-
-async function iniciar() {
-  if (impl) return impl;
-  impl = MODO === "firebase" ? await firebaseImpl() : localImpl();
-  return impl;
-}
+const iniciar = async () => (impl ||= MODO === "firebase" ? await firebaseImpl() : localImpl());
 
 async function firebaseImpl() {
-  const V = "10.12.2";
-  const base = `https://www.gstatic.com/firebasejs/${V}`;
+  const base = "https://www.gstatic.com/firebasejs/10.12.2";
   const { initializeApp } = await import(`${base}/firebase-app.js`);
-  const fs = await import(`${base}/firebase-firestore.js`);
-  const db = fs.getFirestore(initializeApp(FIREBASE));
+  const A = await import(`${base}/firebase-auth.js`);
+  const F = await import(`${base}/firebase-firestore.js`);
+  const app = initializeApp(FIREBASE);
+  const auth = A.getAuth(app);
+  const db = F.getFirestore(app);
+  const ref = (p) => F.doc(db, ...p.split("/"));
+  const col = (p) => F.collection(db, ...p.split("/"));
+  const consulta = (p, f) => (f ? F.query(col(p), F.where(...f)) : col(p));
+  const lista = (s) => s.docs.map((d) => ({ id: d.id, ...d.data() }));
   return {
-    listen: (c, cb) => fs.onSnapshot(fs.collection(db, c),
-      (s) => cb(s.docs.map((d) => ({ id: d.id, ...d.data() }))),
-      (e) => console.error("Firestore:", e)),
-    add: async (c, d) => (await fs.addDoc(fs.collection(db, c), d)).id,
-    patch: (c, id, d) => fs.updateDoc(fs.doc(db, c, id), d),
-    remove: (c, id) => fs.deleteDoc(fs.doc(db, c, id)),
+    onUser: (cb) => A.onAuthStateChanged(auth, (u) => cb(u ? { uid: u.uid, email: u.email } : null)),
+    entrar: async (e, s) => (await A.signInWithEmailAndPassword(auth, e, s)).user.uid,
+    sair: () => A.signOut(auth),
+    criarConta: async (e, s) => (await A.createUserWithEmailAndPassword(auth, e, s)).user.uid,
+    // cria a conta de um funcionário SEM deslogar o administrador
+    criarContaEquipe: async (e, s) => {
+      const a2 = initializeApp(FIREBASE, "equipe-" + Date.now());
+      const au = A.getAuth(a2);
+      const uid = (await A.createUserWithEmailAndPassword(au, e, s)).user.uid;
+      await A.signOut(au);
+      return uid;
+    },
+    recuperarSenha: (e) => A.sendPasswordResetEmail(auth, e),
+    ouvir: (p, cb, f, erro) => F.onSnapshot(consulta(p, f), (s) => cb(lista(s)), (e) => (erro ? erro(e) : console.error(e))),
+    listar: async (p, f) => lista(await F.getDocs(consulta(p, f))),
+    obter: async (p) => { const s = await F.getDoc(ref(p)); return s.exists() ? { id: s.id, ...s.data() } : null; },
+    criar: async (p, d) => (await F.addDoc(col(p), d)).id,
+    definir: (p, d) => F.setDoc(ref(p), d),
+    atualizar: (p, d) => F.updateDoc(ref(p), d),
+    apagar: (p) => F.deleteDoc(ref(p)),
+    lote: async (ops) => { const b = F.writeBatch(db); ops.forEach((o) => b.set(ref(o.path), o.data)); await b.commit(); },
   };
 }
 
 function localImpl() {
-  const KEY = "clinica-local-db";
+  const KEY = "painel-local-db", UK = "painel-local-users", SK = "painel-local-sessao";
   const bc = "BroadcastChannel" in window ? new BroadcastChannel(KEY) : null;
-  const subs = [];
-  const ler = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } };
-  const emitir = () => { const db = ler(); subs.forEach((s) => s.cb(Object.entries(db[s.c] || {}).map(([id, d]) => ({ id, ...d })))); };
+  const subs = [], authSubs = [];
+  const J = (k) => { try { return JSON.parse(localStorage.getItem(k)) || {}; } catch { return {}; } };
+  const erro = (code) => Object.assign(new Error(code), { code });
+  const filhos = (db, p) => Object.entries(db).filter(([k]) => k.startsWith(p + "/") && !k.slice(p.length + 1).includes("/")).map(([k, v]) => ({ id: k.slice(p.length + 1), ...v }));
+  const passa = (d, f) => !f || (f[1] === "==" ? d[f[0]] === f[2] : d[f[0]] >= f[2]);
+  const dados = (p, f) => filhos(J(KEY), p).filter((d) => passa(d, f));
+  const emitir = () => subs.forEach((s) => s.cb(dados(s.p, s.f)));
+  const emitirAuth = () => { const u = J(SK).u || null; authSubs.forEach((cb) => cb(u)); };
   const gravar = (db) => { localStorage.setItem(KEY, JSON.stringify(db)); emitir(); bc && bc.postMessage(1); };
   bc && (bc.onmessage = emitir);
-  window.addEventListener("storage", (e) => e.key === KEY && emitir());
+  window.addEventListener("storage", (e) => { if (e.key === KEY) emitir(); if (e.key === SK) emitirAuth(); });
+  const id = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
   return {
-    listen(c, cb) { const s = { c, cb }; subs.push(s); setTimeout(emitir, 0); return () => subs.splice(subs.indexOf(s), 1); },
-    async add(c, d) { const db = ler(); const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6); (db[c] ||= {})[id] = d; gravar(db); return id; },
-    async patch(c, id, d) { const db = ler(); if (db[c]?.[id]) { db[c][id] = { ...db[c][id], ...d }; gravar(db); } },
-    async remove(c, id) { const db = ler(); if (db[c]) { delete db[c][id]; gravar(db); } },
+    onUser(cb) { authSubs.push(cb); setTimeout(() => cb(J(SK).u || null), 0); },
+    async entrar(e, s) { const u = J(UK)[e.toLowerCase()]; if (!u || u.senha !== s) throw erro("auth/invalid-credential"); localStorage.setItem(SK, JSON.stringify({ u: { uid: u.uid, email: e } })); emitirAuth(); return u.uid; },
+    async sair() { localStorage.removeItem(SK); emitirAuth(); },
+    async criarConta(e, s) { const uid = await this.criarContaEquipe(e, s); await this.entrar(e, s); return uid; },
+    async criarContaEquipe(e, s) { const us = J(UK); e = e.toLowerCase(); if (us[e]) throw erro("auth/email-already-in-use"); if (s.length < 6) throw erro("auth/weak-password"); const uid = "u" + id(); us[e] = { uid, senha: s }; localStorage.setItem(UK, JSON.stringify(us)); return uid; },
+    async recuperarSenha() {},
+    ouvir(p, cb, f) { const s = { p, f, cb }; subs.push(s); setTimeout(() => cb(dados(p, f)), 0); return () => subs.splice(subs.indexOf(s), 1); },
+    async listar(p, f) { return dados(p, f); },
+    async obter(p) { const d = J(KEY)[p]; return d ? { id: p.split("/").pop(), ...d } : null; },
+    async criar(p, d) { const db = J(KEY), i = id(); db[p + "/" + i] = d; gravar(db); return i; },
+    async definir(p, d) { const db = J(KEY); db[p] = d; gravar(db); },
+    async atualizar(p, d) { const db = J(KEY); if (db[p]) { db[p] = { ...db[p], ...d }; gravar(db); } },
+    async apagar(p) { const db = J(KEY); delete db[p]; gravar(db); },
+    async lote(ops) { const db = J(KEY); if (db["locais/" + ops[0].path.split("/")[1]]) throw erro("permission-denied"); ops.forEach((o) => (db[o.path] = o.data)); gravar(db); },
   };
 }
 
-export const listen = async (c, cb) => (await iniciar()).listen(c, cb);
-export const add = async (c, d) => (await iniciar()).add(c, d);
-export const patch = async (c, id, d) => (await iniciar()).patch(c, id, d);
-export const remove = async (c, id) => (await iniciar()).remove(c, id);
+const U = (f) => async (...a) => (await iniciar())[f](...a);
+export const onUser = U("onUser"), entrar = U("entrar"), sair = U("sair"), criarConta = U("criarConta"),
+  criarContaEquipe = U("criarContaEquipe"), recuperarSenha = U("recuperarSenha"), ouvir = U("ouvir"),
+  listar = U("listar"), obter = U("obter"), criar = U("criar"), definir = U("definir"),
+  atualizar = U("atualizar"), apagar = U("apagar"), lote = U("lote");
 
 export const inicioDoDia = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime(); };
-export const slug = (s) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");

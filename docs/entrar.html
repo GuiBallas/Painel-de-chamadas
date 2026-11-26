@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Entrar</title><link rel="stylesheet" href="style.css"></head>
+<body>
+<header><h1>Entrar</h1><a class="voltar" href="index.html">início</a></header>
+<main>
+  <div id="modo"></div>
+  <div class="card">
+    <label>E-mail</label><input id="email" type="email" autocomplete="username">
+    <label>Senha</label><input id="senha" type="password" autocomplete="current-password">
+    <div id="msg"></div>
+    <div class="row" style="margin-top:12px"><button id="entrar">Entrar</button><button class="ghost" id="esqueci">Esqueci a senha</button></div>
+  </div>
+  <p style="text-align:center"><a class="voltar" href="criar.html">Ainda não tem um local? Criar meu local</a></p>
+</main>
+<script type="module">
+import {entrar,obter,recuperarSenha,onUser,MODO} from "./store.js";
+import {destino,msgErro} from "./sessao.js";
+const $=id=>document.getElementById(id);
+if(MODO==="local")$("modo").innerHTML='<div class="aviso">⚠️ Modo teste (sem Firebase).</div>';
+const msg=(t,ok)=>{$("msg").innerHTML=`<div class="${ok?"ok-msg":"erro"}"></div>`;$("msg").firstChild.textContent=t};
+async function seguir(uid){const p=await obter("usuarios/"+uid);if(!p){msg("Esta conta não está ligada a nenhum local. Peça ao administrador.");return}location.replace(destino(p.papel))}
+let primeiro=true;onUser(u=>{if(primeiro&&u){primeiro=false;seguir(u.uid)}});
+$("entrar").onclick=async()=>{
+  $("entrar").disabled=true;
+  try{primeiro=false;seguir(await entrar($("email").value.trim(),$("senha").value))}catch(e){msg(msgErro(e))}
+  $("entrar").disabled=false;
+};
+$("senha").onkeydown=e=>e.key==="Enter"&&$("entrar").click();
+$("esqueci").onclick=async()=>{const e=$("email").value.trim();if(!e){msg("Digite seu e-mail acima primeiro.");return}
+  try{await recuperarSenha(e);msg("Se o e-mail estiver cadastrado, enviamos um link para criar nova senha.",true)}catch(x){msg(msgErro(x))}};
+</script></body></html>

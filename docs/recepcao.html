@@ -2,9 +2,14 @@
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Recepção</title><link rel="stylesheet" href="style.css"></head>
 <body>
-<header><h1>🧾 Recepção</h1><a href="index.html">início</a></header>
+<header id="topo"></header>
 <main>
   <div id="modo"></div>
+  <div class="card">
+    <h2>Código do local</h2>
+    <p style="margin:0 0 10px;color:var(--mut)">Digite este código na TV para ela mostrar as chamadas deste local.</p>
+    <div class="codigo" id="codigoLocal"></div>
+  </div>
   <div class="card">
     <h2>1. Criança chegou</h2>
     <label>Nome da criança (como deve ser falado)</label>
@@ -12,6 +17,13 @@
     <label>Terapeuta</label>
     <select id="ter"></select>
     <div class="row" style="margin-top:12px"><button class="ok" id="chegou">Avisar terapeuta: chegou</button></div>
+  </div>
+  <div class="card">
+    <h2>2. Crianças de hoje</h2>
+    <label>Mensagem na TV</label>
+    <select id="destino"><option value="à recepção">dirija-se à recepção</option><option value="à sala de espera">dirija-se à sala de espera</option><option value="à sala de atendimento">dirija-se à sala de atendimento</option></select>
+    <div id="lista" style="margin-top:12px"></div>
+    <button class="ghost" id="limpar">Limpar finalizadas</button>
   </div>
   <div class="card">
     <h2>Cadastros</h2>
@@ -26,26 +38,39 @@
       <div id="listaTer" style="margin-top:10px"></div>
     </details>
   </div>
-  <div class="card">
-    <h2>2. Crianças de hoje</h2>
-    <label>Mensagem na TV</label>
-    <select id="destino"><option value="à recepção">dirija-se à recepção</option><option value="à sala de espera">dirija-se à sala de espera</option><option value="à sala de atendimento">dirija-se à sala de atendimento</option></select>
-    <div id="lista" style="margin-top:12px"></div>
-    <button class="ghost" id="limpar">Limpar finalizadas</button>
+  <div class="card" id="cardEquipe" hidden>
+    <h2>Equipe e acessos <small style="color:var(--mut)">(só administrador)</small></h2>
+    <p style="margin:0 0 6px;color:var(--mut)">Crie o login de cada pessoa. Terapeutas entram no celular e só veem as próprias crianças.</p>
+    <label>Nome</label><input id="eqNome">
+    <label>E-mail (login)</label><input id="eqEmail" type="email">
+    <label>Senha provisória (mín. 6)</label><input id="eqSenha" type="text" autocomplete="off">
+    <label>Papel</label><select id="eqPapel"><option value="recepcao">Recepção</option><option value="terapeuta">Terapeuta</option></select>
+    <div id="eqTerBox" hidden><label>Qual terapeuta cadastrada é esta pessoa?</label><select id="eqTer"></select></div>
+    <div id="eqMsg"></div>
+    <div class="row" style="margin-top:8px"><button id="eqAdd">Criar acesso</button></div>
+    <div id="listaEquipe" style="margin-top:12px"></div>
+    <hr style="border:0;border-top:1px solid var(--bd);margin:16px 0">
+    <button class="ghost" id="backup">⬇️ Baixar cópia dos dados (backup)</button>
   </div>
 </main>
 <script type="module">
-import {CLINICA,NTFY_PREFIXO} from "./config.js";
-import {listen,add,patch,remove,MODO,slug} from "./store.js";
+import {ouvir,listar,obter,criar,definir,atualizar,apagar,criarContaEquipe,MODO,inicioDoDia} from "./store.js";
+import {exigir,topo,formatarCodigo,msgErro} from "./sessao.js";
 const $=id=>document.getElementById(id);
-if(MODO==="local")$("modo").innerHTML='<div class="aviso">⚠️ Modo teste (sem Firebase): só funciona neste navegador.</div>';
-let ters=[],terapias=[],chamadas=[];
 const esc=s=>String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;");
+const perfil=await exigir(["admin","recepcao"]);
+topo(perfil,"Recepção");
+const loc=perfil.loc,B=`locais/${loc}`;
+$("codigoLocal").textContent=formatarCodigo(loc);
+if(MODO==="local")$("modo").innerHTML='<div class="aviso">⚠️ Modo teste (sem Firebase): só neste navegador.</div>';
+let ters=[],terapias=[],chamadas=[],equipe=[];
+const privado=await obter(`${B}/privado/config`);
 
-function ntfy(terapeuta,titulo,msg){
-  // Push no celular via ntfy.sh (gratuito). JSON mantém acentos corretos.
+function ntfy(terapeutaId,titulo,msg){
+  // Aviso no celular via ntfy.sh (gratuito). O tópico é secreto, único por local e terapeuta.
+  if(!privado||!privado.ntfy||!terapeutaId)return;
   fetch("https://ntfy.sh/",{method:"POST",body:JSON.stringify({
-    topic:`${NTFY_PREFIXO}-${slug(terapeuta)}`,title:titulo,message:msg,priority:5,tags:["bell"]})}).catch(()=>{});
+    topic:`painel-${privado.ntfy}-${terapeutaId}`,title:titulo,message:msg,priority:5,tags:["bell"]})}).catch(()=>{});
 }
 
 function opcoesTerapia(sel){return '<option value="">(sem terapia)</option>'+terapias.map(t=>`<option value="${t.id}"${t.id===sel?" selected":""}>${esc(t.nome)}</option>`).join("")}
@@ -56,38 +81,39 @@ function desenharCadastros(){
   const cur=$("ter").value;
   $("ter").innerHTML=ters.length?ters.map(t=>`<option value="${t.id}">${esc(rotuloTer(t))}</option>`).join(""):'<option value="">(cadastre uma terapeuta abaixo)</option>';
   if(cur)$("ter").value=cur;
+  $("eqTer").innerHTML=ters.map(t=>`<option value="${t.id}">${esc(rotuloTer(t))}</option>`).join("");
   const nt=$("novaTerTerapia").value;$("novaTerTerapia").innerHTML=opcoesTerapia(nt);
   $("listaTerapias").innerHTML=terapias.length?"":'<div class="vazio">Nenhuma terapia cadastrada.</div>';
   terapias.forEach(t=>{const d=document.createElement("div");d.className="item";d.innerHTML="<b></b>";d.firstChild.textContent=t.nome;
     const n=ters.filter(x=>x.terapiaId===t.id).length;
     const b=document.createElement("button");b.className="ghost";b.textContent="Remover";
-    b.onclick=()=>confirm(`Remover a terapia ${t.nome}?`+(n?` ${n} terapeuta(s) ficarão sem terapia.`:""))&&(ters.filter(x=>x.terapiaId===t.id).forEach(x=>patch("terapeutas",x.id,{terapiaId:""})),remove("terapias",t.id));
+    b.onclick=()=>confirm(`Remover a terapia ${t.nome}?`+(n?` ${n} terapeuta(s) ficarão sem terapia.`:""))&&(ters.filter(x=>x.terapiaId===t.id).forEach(x=>atualizar(`${B}/terapeutas/${x.id}`,{terapiaId:""})),apagar(`${B}/terapias/${t.id}`));
     d.append(b);$("listaTerapias").append(d)});
   $("listaTer").innerHTML=ters.length?"":'<div class="vazio">Nenhuma terapeuta cadastrada.</div>';
   ters.forEach(t=>{const d=document.createElement("div");d.className="item";d.innerHTML="<div><b></b></div>";d.querySelector("b").textContent=t.nome;
     const s=document.createElement("select");s.style.width="auto";s.innerHTML=opcoesTerapia(t.terapiaId);
-    s.onchange=()=>patch("terapeutas",t.id,{terapiaId:s.value});
-    const b=document.createElement("button");b.className="ghost";b.textContent="Remover";b.onclick=()=>confirm("Remover "+t.nome+"?")&&remove("terapeutas",t.id);
+    s.onchange=()=>atualizar(`${B}/terapeutas/${t.id}`,{terapiaId:s.value});
+    const b=document.createElement("button");b.className="ghost";b.textContent="Remover";b.onclick=()=>confirm("Remover "+t.nome+"?")&&apagar(`${B}/terapeutas/${t.id}`);
     const box=document.createElement("div");box.className="row";box.append(s,b);d.append(box);$("listaTer").append(d)});
 }
-listen("terapias",l=>{terapias=l.sort((a,b)=>a.nome.localeCompare(b.nome));desenharCadastros()});
-listen("terapeutas",l=>{ters=l.sort((a,b)=>a.nome.localeCompare(b.nome));desenharCadastros()});
-$("addTerapia").onclick=()=>{const n=$("novaTerapia").value.trim();if(n){add("terapias",{nome:n});$("novaTerapia").value=""}};
-$("addTer").onclick=()=>{const n=$("novaTer").value.trim();if(!n)return;add("terapeutas",{nome:n,terapiaId:$("novaTerTerapia").value});$("novaTer").value=""};
+ouvir(`${B}/terapias`,l=>{terapias=l.sort((a,b)=>a.nome.localeCompare(b.nome));desenharCadastros()});
+ouvir(`${B}/terapeutas`,l=>{ters=l.sort((a,b)=>a.nome.localeCompare(b.nome));desenharCadastros()});
+$("addTerapia").onclick=()=>{const n=$("novaTerapia").value.trim();if(n){criar(`${B}/terapias`,{nome:n});$("novaTerapia").value=""}};
+$("addTer").onclick=()=>{const n=$("novaTer").value.trim();if(!n)return;criar(`${B}/terapeutas`,{nome:n,terapiaId:$("novaTerTerapia").value});$("novaTer").value=""};
 
 $("chegou").onclick=async()=>{
   const nome=$("nome").value.trim(),t=ters.find(x=>x.id===$("ter").value);
   if(!nome||!t){alert("Informe o nome da criança e a terapeuta.");return}
-  await add("chamadas",{crianca:nome,terapeutaId:t.id,terapeutaNome:t.nome,terapiaNome:nomeTerapia(t.terapiaId),status:"aguardando",chegouEm:Date.now(),avisoTs:Date.now()});
-  ntfy(t.nome,"Criança chegou",`${nome} chegou${nomeTerapia(t.terapiaId)?" ("+nomeTerapia(t.terapiaId)+")":""} e está aguardando.`);
+  const terapia=nomeTerapia(t.terapiaId);
+  await criar(`${B}/chamadas`,{crianca:nome,terapeutaId:t.id,terapeutaNome:t.nome,terapiaNome:terapia,status:"aguardando",chegouEm:Date.now(),avisoTs:Date.now()});
+  ntfy(t.id,"Criança chegou",`${nome} chegou${terapia?" ("+terapia+")":""} e está aguardando.`);
   $("nome").value="";$("nome").focus();
 };
 
-listen("chamadas",l=>{chamadas=l;desenhar()});
+ouvir(`${B}/chamadas`,l=>{chamadas=l;desenhar()},["chegouEm",">=",inicioDoDia()]);
 const rotulo={aguardando:"Aguardando",chamando:"Chamando na TV",atendimento:"Em atendimento",finalizado:"Finalizado"};
 function desenhar(){
-  const hoje=new Date().setHours(0,0,0,0);
-  const doDia=chamadas.filter(c=>(c.chegouEm||0)>=hoje&&c.status!=="finalizado").sort((a,b)=>a.chegouEm-b.chegouEm);
+  const doDia=chamadas.filter(c=>c.status!=="finalizado").sort((a,b)=>a.chegouEm-b.chegouEm);
   const box=$("lista");box.innerHTML="";
   if(!doDia.length){box.innerHTML='<div class="vazio">Nenhuma criança na fila.</div>';return}
   doDia.forEach(c=>{
@@ -97,13 +123,49 @@ function desenhar(){
     d.querySelector("b").textContent=c.crianca;d.querySelector("small").textContent=`${c.terapeutaNome}${c.terapiaNome?" · "+c.terapiaNome:""} · chegou ${hora}`;
     const acoes=document.createElement("div");acoes.className="row";
     const avisar=document.createElement("button");avisar.textContent="🔔 Avisar terapeuta";
-    avisar.onclick=()=>{patch("chamadas",c.id,{avisoTs:Date.now()});ntfy(c.terapeutaNome,"Criança chegou",`${c.crianca} está aguardando.`);
+    avisar.onclick=()=>{atualizar(`${B}/chamadas/${c.id}`,{avisoTs:Date.now()});ntfy(c.terapeutaId,"Criança chegou",`${c.crianca} está aguardando.`);
       avisar.textContent="✅ Aviso enviado";setTimeout(()=>avisar.textContent="🔔 Avisar terapeuta",1500)};
     const chamar=document.createElement("button");chamar.className="warn";chamar.textContent=c.status==="chamando"?"🔊 Chamar de novo":"🔊 Chamar na TV";
-    chamar.onclick=()=>patch("chamadas",c.id,{status:"chamando",chamadaTs:Date.now(),destino:$("destino").value});
-    const fim=document.createElement("button");fim.className="ghost";fim.textContent="Finalizar";fim.onclick=()=>patch("chamadas",c.id,{status:"finalizado"});
+    chamar.onclick=()=>atualizar(`${B}/chamadas/${c.id}`,{status:"chamando",chamadaTs:Date.now(),destino:$("destino").value});
+    const fim=document.createElement("button");fim.className="ghost";fim.textContent="Finalizar";fim.onclick=()=>atualizar(`${B}/chamadas/${c.id}`,{status:"finalizado"});
     acoes.append(avisar,chamar,fim);d.append(acoes);box.append(d);
   });
 }
-$("limpar").onclick=()=>chamadas.filter(c=>c.status==="finalizado").forEach(c=>remove("chamadas",c.id));
+$("limpar").onclick=()=>chamadas.filter(c=>c.status==="finalizado").forEach(c=>apagar(`${B}/chamadas/${c.id}`));
+
+// ---------- só administrador ----------
+if(perfil.papel==="admin"){
+  $("cardEquipe").hidden=false;
+  $("eqPapel").onchange=()=>$("eqTerBox").hidden=$("eqPapel").value!=="terapeuta";
+  const emsg=(t,ok)=>{$("eqMsg").innerHTML=`<div class="${ok?"ok-msg":"erro"}"></div>`;$("eqMsg").firstChild.textContent=t};
+  $("eqAdd").onclick=async()=>{
+    const nome=$("eqNome").value.trim(),email=$("eqEmail").value.trim(),senha=$("eqSenha").value,papel=$("eqPapel").value;
+    const terapeutaId=papel==="terapeuta"?$("eqTer").value:"";
+    if(!nome||!email||!senha){emsg("Preencha nome, e-mail e senha.");return}
+    if(papel==="terapeuta"&&!terapeutaId){emsg("Cadastre a terapeuta acima e escolha qual é ela.");return}
+    $("eqAdd").disabled=true;
+    try{
+      const uid=await criarContaEquipe(email,senha);
+      await definir(`usuarios/${uid}`,{loc,papel,nome,email,terapeutaId,criadoEm:Date.now()});
+      emsg(`Acesso criado. Passe o e-mail e a senha provisória para ${nome}.`,true);
+      ["eqNome","eqEmail","eqSenha"].forEach(i=>$(i).value="");
+    }catch(e){emsg(msgErro(e))}
+    $("eqAdd").disabled=false;
+  };
+  ouvir("usuarios",l=>{equipe=l.sort((a,b)=>(a.nome||"").localeCompare(b.nome||""));
+    const box=$("listaEquipe");box.innerHTML="";
+    equipe.forEach(u=>{const d=document.createElement("div");d.className="item";
+      d.innerHTML="<div><b></b><small></small></div>";d.querySelector("b").textContent=u.nome||u.email;
+      const nomes={admin:"Administrador",recepcao:"Recepção",terapeuta:"Terapeuta"};
+      const t=ters.find(x=>x.id===u.terapeutaId);
+      d.querySelector("small").textContent=`${u.email} · ${nomes[u.papel]||u.papel}${t?" · "+t.nome:""}`;
+      if(u.id!==perfil.uid){const b=document.createElement("button");b.className="ghost";b.textContent="Remover acesso";
+        b.onclick=()=>confirm(`Remover o acesso de ${u.nome||u.email}?`)&&apagar(`usuarios/${u.id}`);d.append(b)}
+      box.append(d)})},["loc","==",loc]);
+  $("backup").onclick=async()=>{
+    const [a,b,c]=await Promise.all([listar(`${B}/terapias`),listar(`${B}/terapeutas`),listar(`${B}/chamadas`)]);
+    const blob=new Blob([JSON.stringify({local:perfil.local.nome,codigo:loc,exportadoEm:new Date().toISOString(),terapias:a,terapeutas:b,chamadas:c},null,2)],{type:"application/json"});
+    const l=document.createElement("a");l.href=URL.createObjectURL(blob);l.download=`backup-${loc}-${new Date().toISOString().slice(0,10)}.json`;l.click();
+  };
+}
 </script></body></html>

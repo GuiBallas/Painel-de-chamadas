@@ -1,9 +1,54 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Versão inicial: só as duas coleções do sistema, sem login.
-    // Não guarde dados sensíveis (laudos, CPF...) aqui. Próximo passo: adicionar login.
-    match /chamadas/{id}    { allow read, write: if true; }
-    match /terapeutas/{id}  { allow read, write: if true; }
+
+    function logado() { return request.auth != null; }
+    function perfil() { return get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data; }
+    function membro(loc) {
+      return logado()
+        && exists(/databases/$(database)/documents/usuarios/$(request.auth.uid))
+        && perfil().loc == loc;
+    }
+    function admin(loc) { return membro(loc) && perfil().papel == 'admin'; }
+    function recep(loc) { return membro(loc) && perfil().papel in ['admin', 'recepcao']; }
+
+    // Quem é quem: cada pessoa lê só o próprio cadastro; o admin gerencia a equipe do seu local.
+    match /usuarios/{uid} {
+      allow read: if logado() && (request.auth.uid == uid || admin(resource.data.loc));
+      allow create: if logado() && (
+        admin(request.resource.data.loc)
+        || (request.auth.uid == uid
+            && request.resource.data.papel == 'admin'
+            && !exists(/databases/$(database)/documents/locais/$(request.resource.data.loc))
+            && getAfter(/databases/$(database)/documents/locais/$(request.resource.data.loc)).data.donoUid == uid));
+      allow update: if logado() && admin(resource.data.loc) && uid != request.auth.uid
+                    && request.resource.data.loc == resource.data.loc;
+      allow delete: if logado() && admin(resource.data.loc) && uid != request.auth.uid;
+    }
+
+    match /locais/{loc} {
+      // A TV lê o nome do local só por saber o código (não é possível listar locais).
+      allow get: if true;
+      allow list: if false;
+      allow create: if logado() && request.resource.data.donoUid == request.auth.uid;
+      allow update: if admin(loc);
+
+      // Dados internos (chave dos avisos no celular): só a equipe do local.
+      match /privado/{doc} {
+        allow read: if membro(loc);
+        allow create: if logado()
+          && getAfter(/databases/$(database)/documents/locais/$(loc)).data.donoUid == request.auth.uid;
+        allow update: if admin(loc);
+      }
+      match /terapias/{id}   { allow read: if membro(loc); allow write: if recep(loc); }
+      match /terapeutas/{id} { allow read: if membro(loc); allow write: if recep(loc); }
+
+      // Chamadas: a TV só lê (pelo código); recepção cria/apaga; qualquer da equipe atualiza o status.
+      match /chamadas/{id} {
+        allow read: if true;
+        allow create, delete: if recep(loc);
+        allow update: if membro(loc);
+      }
+    }
   }
 }

@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Criar meu local</title><link rel="stylesheet" href="style.css"></head>
+<body>
+<header><h1>Criar meu local</h1><a class="voltar" href="index.html">início</a></header>
+<main>
+  <div class="card" id="form">
+    <p>Você será o <b>administrador</b> do local: cadastra terapias, terapeutas e a equipe.</p>
+    <label>Nome do local</label><input id="local" placeholder="Ex.: Clínica Hal" autocomplete="off">
+    <label>Seu nome</label><input id="nome" autocomplete="name">
+    <label>Seu e-mail (será o seu login)</label><input id="email" type="email" autocomplete="email">
+    <label>Senha (mínimo 6 caracteres)</label><input id="senha" type="password" autocomplete="new-password">
+    <div id="msg"></div>
+    <div class="row" style="margin-top:12px"><button id="criar">Criar local</button></div>
+  </div>
+  <div class="card" id="pronto" hidden>
+    <h2>Local criado ✅</h2>
+    <p>Este é o <b>código do local</b>. Digite-o na TV para ela mostrar as chamadas deste local. Guarde-o.</p>
+    <div class="codigo" id="codigo"></div>
+    <div class="row" style="margin-top:14px"><button id="seguir">Entrar no painel da recepção</button></div>
+  </div>
+</main>
+<script type="module">
+import {criarConta,lote,sair} from "./store.js";
+import {gerarCodigo,formatarCodigo,msgErro} from "./sessao.js";
+const $=id=>document.getElementById(id);
+$("criar").onclick=async()=>{
+  const local=$("local").value.trim(),nome=$("nome").value.trim(),email=$("email").value.trim(),senha=$("senha").value;
+  $("msg").innerHTML="";
+  if(!local||!nome||!email||!senha){$("msg").innerHTML='<div class="erro">Preencha todos os campos.</div>';return}
+  $("criar").disabled=true;
+  try{
+    const uid=await criarConta(email,senha);
+    let cod,ultimo;
+    for(let i=0;i<4;i++){
+      cod=gerarCodigo(8);
+      try{
+        await lote([
+          {path:`locais/${cod}`,data:{nome:local,donoUid:uid,criadoEm:Date.now()}},
+          {path:`usuarios/${uid}`,data:{loc:cod,papel:"admin",nome,email,criadoEm:Date.now()}},
+          {path:`locais/${cod}/privado/config`,data:{ntfy:gerarCodigo(14).toLowerCase()}},
+        ]);ultimo=null;break;
+      }catch(e){ultimo=e}
+    }
+    if(ultimo)throw ultimo;
+    $("form").hidden=true;$("pronto").hidden=false;$("codigo").textContent=formatarCodigo(cod);
+  }catch(e){$("msg").innerHTML='<div class="erro"></div>';$("msg").firstChild.textContent=msgErro(e);$("criar").disabled=false}
+};
+$("seguir").onclick=()=>location.href="recepcao.html";
+</script></body></html>

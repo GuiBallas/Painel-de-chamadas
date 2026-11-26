@@ -2,18 +2,13 @@
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Terapeuta</title><link rel="stylesheet" href="style.css"></head>
 <body>
-<header><h1>🩺 Terapeuta</h1><a href="index.html">início</a></header>
+<header id="topo"></header>
 <main>
   <div id="modo"></div>
-  <div class="card" id="escolha">
-    <h2>Quem é você?</h2>
-    <select id="ter"></select>
-    <div class="row" style="margin-top:12px"><button id="ok">Entrar</button></div>
-  </div>
+  <div class="card" id="semLink" hidden><h2>Falta ligar o seu acesso</h2><p>O administrador precisa escolher qual terapeuta cadastrada é você, em <b>Equipe e acessos</b>.</p></div>
   <div id="painel" hidden>
     <div class="card">
-      <div class="row"><b id="quem"></b><button class="ghost" id="trocar">Trocar</button></div>
-      <div class="row" style="margin-top:10px"><button id="avisos">🔔 Ativar avisos neste celular</button></div>
+      <div class="row"><button id="avisos">🔔 Ativar avisos neste celular</button></div>
       <details style="margin-top:12px"><summary>Avisos com a tela bloqueada (recomendado)</summary>
         <p>Instale o app gratuito <b>ntfy</b> (Android/iPhone), toque em “+” e assine o tópico:</p>
         <p><code id="topico" style="user-select:all;word-break:break-all"></code></p>
@@ -24,24 +19,27 @@
   </div>
 </main>
 <script type="module">
-import {NTFY_PREFIXO} from "./config.js";
-import {listen,patch,MODO,slug} from "./store.js";
+import {ouvir,obter,atualizar,MODO,inicioDoDia} from "./store.js";
+import {exigir,topo} from "./sessao.js";
 const $=id=>document.getElementById(id);
-if(MODO==="local")$("modo").innerHTML='<div class="aviso">⚠️ Modo teste (sem Firebase): só funciona neste navegador.</div>';
-let ters=[],meu=localStorage.getItem("terapeutaId"),vistos=new Map(),primeira=true,reg=null,beepCtx=null;
-
-if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").then(r=>reg=r).catch(()=>{});
-
-listen("terapeutas",l=>{ters=l.sort((a,b)=>a.nome.localeCompare(b.nome));
-  $("ter").innerHTML=ters.map(t=>`<option value="${t.id}">${t.nome.replace(/</g,"&lt;")}</option>`).join("")||'<option value="">(nenhuma cadastrada — peça à recepção)</option>';
-  if(meu)$("ter").value=meu;entrar()});
-$("ok").onclick=()=>{meu=$("ter").value;if(meu){localStorage.setItem("terapeutaId",meu);entrar()}};
-$("trocar").onclick=()=>{localStorage.removeItem("terapeutaId");meu=null;entrar()};
-function entrar(){
-  const t=ters.find(x=>x.id===meu);
-  $("escolha").hidden=!!t;$("painel").hidden=!t;
-  if(t){marcarVistos();desenharLista();$("quem").textContent=t.nome;$("topico").textContent=`${NTFY_PREFIXO}-${slug(t.nome)}`}
+const perfil=await exigir(["terapeuta"]);
+topo(perfil,"Terapeuta");
+if(MODO==="local")$("modo").innerHTML='<div class="aviso">⚠️ Modo teste (sem Firebase): só neste navegador.</div>';
+const B=`locais/${perfil.loc}`,meu=perfil.terapeutaId;
+let vistos=new Map(),primeira=true,reg=null,beepCtx=null,ultima=[];
+if(!meu){$("semLink").hidden=false}
+else{
+  $("painel").hidden=false;
+  const privado=await obter(`${B}/privado/config`);
+  $("topico").textContent=privado&&privado.ntfy?`painel-${privado.ntfy}-${meu}`:"(indisponível)";
+  if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").then(r=>reg=r).catch(()=>{});
+  ouvir(`${B}/chamadas`,l=>{
+    ultima=l;const minhas=minhasDe(l);
+    minhas.forEach(c=>{const k=c.avisoTs||c.chegouEm;if(vistos.get(c.id)!==k){vistos.set(c.id,k);if(!primeira&&c.status!=="atendimento")avisar(c)}});
+    primeira=false;desenharLista();
+  },["chegouEm",">=",inicioDoDia()]);
 }
+const minhasDe=l=>l.filter(c=>c.terapeutaId===meu&&c.status!=="finalizado").sort((a,b)=>a.chegouEm-b.chegouEm);
 
 $("avisos").onclick=async()=>{
   beepCtx=new (window.AudioContext||window.webkitAudioContext)();beepCtx.resume();
@@ -56,16 +54,6 @@ async function avisar(c){
     try{reg?await reg.showNotification("Criança chegou",o):new Notification("Criança chegou",o)}catch{}
   }
 }
-
-let ultima=[];
-const minhasDe=l=>{const hoje=new Date().setHours(0,0,0,0);
-  return l.filter(c=>c.terapeutaId===meu&&(c.chegouEm||0)>=hoje&&c.status!=="finalizado").sort((a,b)=>a.chegouEm-b.chegouEm)};
-function marcarVistos(){minhasDe(ultima).forEach(c=>vistos.set(c.id,c.avisoTs||c.chegouEm))}
-listen("chamadas",l=>{
-  ultima=l;const minhas=minhasDe(l);
-  minhas.forEach(c=>{const k=c.avisoTs||c.chegouEm;if(vistos.get(c.id)!==k){vistos.set(c.id,k);if(!primeira&&c.status!=="atendimento")avisar(c)}});
-  primeira=false;desenharLista();
-});
 function desenharLista(){
   const minhas=minhasDe(ultima);
   const box=$("lista");box.innerHTML="";
@@ -73,12 +61,13 @@ function desenharLista(){
   minhas.forEach(c=>{
     const d=document.createElement("div");d.className="item";
     const hora=new Date(c.chegouEm).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"});
-    d.innerHTML=`<div><b></b><small>${c.terapiaNome?c.terapiaNome+" · ":""}chegou ${hora}</small></div><span class="tag ${c.status}">${c.status==="atendimento"?"Em atendimento":c.status==="chamando"?"Chamando":"Aguardando"}</span>`;
-    d.querySelector("b").textContent=c.crianca;
+    d.innerHTML=`<div><b></b><small></small></div><span class="tag ${c.status}">${c.status==="atendimento"?"Em atendimento":c.status==="chamando"?"Chamando":"Aguardando"}</span>`;
+    d.querySelector("b").textContent=c.crianca;d.querySelector("small").textContent=`${c.terapiaNome?c.terapiaNome+" · ":""}chegou ${hora}`;
     const acoes=document.createElement("div");
-    if(c.status!=="atendimento"){const b=document.createElement("button");b.className="ok";b.textContent="Iniciar atendimento";b.onclick=()=>patch("chamadas",c.id,{status:"atendimento"});acoes.append(b)}
-    else{const b=document.createElement("button");b.className="ghost";b.textContent="Finalizar";b.onclick=()=>patch("chamadas",c.id,{status:"finalizado"});acoes.append(b)}
-    d.append(acoes);box.append(d);
+    const b=document.createElement("button");
+    if(c.status!=="atendimento"){b.className="ok";b.textContent="Iniciar atendimento";b.onclick=()=>atualizar(`${B}/chamadas/${c.id}`,{status:"atendimento"})}
+    else{b.className="ghost";b.textContent="Finalizar";b.onclick=()=>atualizar(`${B}/chamadas/${c.id}`,{status:"finalizado"})}
+    acoes.append(b);d.append(acoes);box.append(d);
   });
 }
 </script></body></html>
