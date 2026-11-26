@@ -26,12 +26,31 @@ service cloud.firestore {
       allow delete: if logado() && admin(resource.data.loc) && uid != request.auth.uid;
     }
 
+    // Garante que o nome do local (slug) seja único, sem ninguém poder ler/listar nomes.
+    match /nomes/{slug} {
+      allow create: if logado()
+        && !exists(/databases/$(database)/documents/locais/$(request.resource.data.loc))
+        && getAfter(/databases/$(database)/documents/locais/$(request.resource.data.loc)).data.donoUid == request.auth.uid
+        && getAfter(/databases/$(database)/documents/locais/$(request.resource.data.loc)).data.slug == slug;
+    }
+
+    // Login da equipe sem e-mail: guarda só a "versão" da senha de cada usuário (sem segredos).
+    // A chave é "usuario.slugdolocal"; o admin só mexe nas chaves do próprio local.
+    match /acessos/{chave} {
+      allow get: if true;
+      allow create: if logado() && admin(request.resource.data.loc)
+        && chave.split('[.]')[1] == get(/databases/$(database)/documents/locais/$(request.resource.data.loc)).data.slug;
+      allow update: if logado() && admin(resource.data.loc) && request.resource.data.loc == resource.data.loc;
+      allow delete: if logado() && admin(resource.data.loc);
+    }
+
     match /locais/{loc} {
       // A TV lê o nome do local só por saber o código (não é possível listar locais).
       allow get: if true;
       allow list: if false;
       allow create: if logado() && request.resource.data.donoUid == request.auth.uid;
-      allow update: if admin(loc);
+      allow update: if admin(loc) && request.resource.data.slug == resource.data.slug
+                    && request.resource.data.donoUid == resource.data.donoUid;
 
       // Dados internos (chave dos avisos no celular): só a equipe do local.
       match /privado/{doc} {

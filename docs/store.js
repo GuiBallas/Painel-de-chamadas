@@ -33,6 +33,7 @@ async function firebaseImpl() {
       return uid;
     },
     recuperarSenha: (e) => A.sendPasswordResetEmail(auth, e),
+    trocarSenha: (n) => A.updatePassword(auth.currentUser, n),
     ouvir: (p, cb, f, erro) => F.onSnapshot(consulta(p, f), (s) => cb(lista(s)), (e) => (erro ? erro(e) : console.error(e))),
     listar: async (p, f) => lista(await F.getDocs(consulta(p, f))),
     obter: async (p) => { const s = await F.getDoc(ref(p)); return s.exists() ? { id: s.id, ...s.data() } : null; },
@@ -66,6 +67,7 @@ function localImpl() {
     async criarConta(e, s) { const uid = await this.criarContaEquipe(e, s); await this.entrar(e, s); return uid; },
     async criarContaEquipe(e, s) { const us = J(UK); e = e.toLowerCase(); if (us[e]) throw erro("auth/email-already-in-use"); if (s.length < 6) throw erro("auth/weak-password"); const uid = "u" + id(); us[e] = { uid, senha: s }; localStorage.setItem(UK, JSON.stringify(us)); return uid; },
     async recuperarSenha() {},
+    async trocarSenha(n) { const us = J(UK), e = (J(SK).u || {}).email; if (!us[e.toLowerCase()]) throw erro("auth/requires-recent-login"); if (n.length < 6) throw erro("auth/weak-password"); us[e.toLowerCase()].senha = n; localStorage.setItem(UK, JSON.stringify(us)); },
     ouvir(p, cb, f) { const s = { p, f, cb }; subs.push(s); setTimeout(() => cb(dados(p, f)), 0); return () => subs.splice(subs.indexOf(s), 1); },
     async listar(p, f) { return dados(p, f); },
     async obter(p) { const d = J(KEY)[p]; return d ? { id: p.split("/").pop(), ...d } : null; },
@@ -73,13 +75,13 @@ function localImpl() {
     async definir(p, d) { const db = J(KEY); db[p] = d; gravar(db); },
     async atualizar(p, d) { const db = J(KEY); if (db[p]) { db[p] = { ...db[p], ...d }; gravar(db); } },
     async apagar(p) { const db = J(KEY); delete db[p]; gravar(db); },
-    async lote(ops) { const db = J(KEY); if (db["locais/" + ops[0].path.split("/")[1]]) throw erro("permission-denied"); ops.forEach((o) => (db[o.path] = o.data)); gravar(db); },
+    async lote(ops) { const db = J(KEY); if (ops.some((o) => /^(locais\/[^/]+|nomes\/[^/]+)$/.test(o.path) && db[o.path])) throw erro("permission-denied"); ops.forEach((o) => (db[o.path] = o.data)); gravar(db); },
   };
 }
 
 const U = (f) => async (...a) => (await iniciar())[f](...a);
 export const onUser = U("onUser"), entrar = U("entrar"), sair = U("sair"), criarConta = U("criarConta"),
-  criarContaEquipe = U("criarContaEquipe"), recuperarSenha = U("recuperarSenha"), ouvir = U("ouvir"),
+  criarContaEquipe = U("criarContaEquipe"), recuperarSenha = U("recuperarSenha"), trocarSenha = U("trocarSenha"), ouvir = U("ouvir"),
   listar = U("listar"), obter = U("obter"), criar = U("criar"), definir = U("definir"),
   atualizar = U("atualizar"), apagar = U("apagar"), lote = U("lote");
 

@@ -38,24 +38,11 @@
       <div id="listaTer" style="margin-top:10px"></div>
     </details>
   </div>
-  <div class="card" id="cardEquipe" hidden>
-    <h2>Equipe e acessos <small style="color:var(--mut)">(só administrador)</small></h2>
-    <p style="margin:0 0 6px;color:var(--mut)">Crie o login de cada pessoa. Terapeutas entram no celular e só veem as próprias crianças.</p>
-    <label>Nome</label><input id="eqNome">
-    <label>E-mail (login)</label><input id="eqEmail" type="email">
-    <label>Senha provisória (mín. 6)</label><input id="eqSenha" type="text" autocomplete="off">
-    <label>Papel</label><select id="eqPapel"><option value="recepcao">Recepção</option><option value="terapeuta">Terapeuta</option></select>
-    <div id="eqTerBox" hidden><label>Qual terapeuta cadastrada é esta pessoa?</label><select id="eqTer"></select></div>
-    <div id="eqMsg"></div>
-    <div class="row" style="margin-top:8px"><button id="eqAdd">Criar acesso</button></div>
-    <div id="listaEquipe" style="margin-top:12px"></div>
-    <hr style="border:0;border-top:1px solid var(--bd);margin:16px 0">
-    <button class="ghost" id="backup">⬇️ Baixar cópia dos dados (backup)</button>
-  </div>
+  <div id="extras"></div>
 </main>
 <script type="module">
-import {ouvir,listar,obter,criar,definir,atualizar,apagar,criarContaEquipe,MODO,inicioDoDia} from "./store.js";
-import {exigir,topo,formatarCodigo,msgErro} from "./sessao.js";
+import {ouvir,obter,criar,atualizar,apagar,MODO,inicioDoDia} from "./store.js";
+import {exigir,topo,formatarCodigo,cartaoSenha} from "./sessao.js";
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;");
 const perfil=await exigir(["admin","recepcao"]);
@@ -81,7 +68,6 @@ function desenharCadastros(){
   const cur=$("ter").value;
   $("ter").innerHTML=ters.length?ters.map(t=>`<option value="${t.id}">${esc(rotuloTer(t))}</option>`).join(""):'<option value="">(cadastre uma terapeuta abaixo)</option>';
   if(cur)$("ter").value=cur;
-  $("eqTer").innerHTML=ters.map(t=>`<option value="${t.id}">${esc(rotuloTer(t))}</option>`).join("");
   const nt=$("novaTerTerapia").value;$("novaTerTerapia").innerHTML=opcoesTerapia(nt);
   $("listaTerapias").innerHTML=terapias.length?"":'<div class="vazio">Nenhuma terapia cadastrada.</div>';
   terapias.forEach(t=>{const d=document.createElement("div");d.className="item";d.innerHTML="<b></b>";d.firstChild.textContent=t.nome;
@@ -133,39 +119,11 @@ function desenhar(){
 }
 $("limpar").onclick=()=>chamadas.filter(c=>c.status==="finalizado").forEach(c=>apagar(`${B}/chamadas/${c.id}`));
 
-// ---------- só administrador ----------
+// ---------- extras ----------
 if(perfil.papel==="admin"){
-  $("cardEquipe").hidden=false;
-  $("eqPapel").onchange=()=>$("eqTerBox").hidden=$("eqPapel").value!=="terapeuta";
-  const emsg=(t,ok)=>{$("eqMsg").innerHTML=`<div class="${ok?"ok-msg":"erro"}"></div>`;$("eqMsg").firstChild.textContent=t};
-  $("eqAdd").onclick=async()=>{
-    const nome=$("eqNome").value.trim(),email=$("eqEmail").value.trim(),senha=$("eqSenha").value,papel=$("eqPapel").value;
-    const terapeutaId=papel==="terapeuta"?$("eqTer").value:"";
-    if(!nome||!email||!senha){emsg("Preencha nome, e-mail e senha.");return}
-    if(papel==="terapeuta"&&!terapeutaId){emsg("Cadastre a terapeuta acima e escolha qual é ela.");return}
-    $("eqAdd").disabled=true;
-    try{
-      const uid=await criarContaEquipe(email,senha);
-      await definir(`usuarios/${uid}`,{loc,papel,nome,email,terapeutaId,criadoEm:Date.now()});
-      emsg(`Acesso criado. Passe o e-mail e a senha provisória para ${nome}.`,true);
-      ["eqNome","eqEmail","eqSenha"].forEach(i=>$(i).value="");
-    }catch(e){emsg(msgErro(e))}
-    $("eqAdd").disabled=false;
-  };
-  ouvir("usuarios",l=>{equipe=l.sort((a,b)=>(a.nome||"").localeCompare(b.nome||""));
-    const box=$("listaEquipe");box.innerHTML="";
-    equipe.forEach(u=>{const d=document.createElement("div");d.className="item";
-      d.innerHTML="<div><b></b><small></small></div>";d.querySelector("b").textContent=u.nome||u.email;
-      const nomes={admin:"Administrador",recepcao:"Recepção",terapeuta:"Terapeuta"};
-      const t=ters.find(x=>x.id===u.terapeutaId);
-      d.querySelector("small").textContent=`${u.email} · ${nomes[u.papel]||u.papel}${t?" · "+t.nome:""}`;
-      if(u.id!==perfil.uid){const b=document.createElement("button");b.className="ghost";b.textContent="Remover acesso";
-        b.onclick=()=>confirm(`Remover o acesso de ${u.nome||u.email}?`)&&apagar(`usuarios/${u.id}`);d.append(b)}
-      box.append(d)})},["loc","==",loc]);
-  $("backup").onclick=async()=>{
-    const [a,b,c]=await Promise.all([listar(`${B}/terapias`),listar(`${B}/terapeutas`),listar(`${B}/chamadas`)]);
-    const blob=new Blob([JSON.stringify({local:perfil.local.nome,codigo:loc,exportadoEm:new Date().toISOString(),terapias:a,terapeutas:b,chamadas:c},null,2)],{type:"application/json"});
-    const l=document.createElement("a");l.href=URL.createObjectURL(blob);l.download=`backup-${loc}-${new Date().toISOString().slice(0,10)}.json`;l.click();
-  };
+  const l=document.createElement("a");l.href="admin.html";l.textContent="⚙️ Administração";
+  l.style.cssText="display:block;text-align:center;padding:14px;margin-bottom:16px;border-radius:14px;background:var(--pri);color:#fff;font-weight:700;text-decoration:none";
+  document.querySelector("main").prepend(l);
 }
+cartaoSenha($("extras"));
 </script></body></html>

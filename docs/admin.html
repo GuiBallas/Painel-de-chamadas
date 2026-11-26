@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Administração</title><link rel="stylesheet" href="style.css"></head>
+<body>
+<header id="topo"></header>
+<main>
+  <p><a class="voltar" href="recepcao.html">← Voltar para a recepção</a></p>
+  <div class="card">
+    <h2>Código do local</h2>
+    <p style="margin:0 0 10px;color:var(--mut)">Digite na TV (Painel) para ela mostrar as chamadas deste local.</p>
+    <div class="codigo" id="codigoLocal"></div>
+    <p style="margin:12px 0 0;color:var(--mut)">A equipe entra com o nome do local: <b id="nomeLocal"></b></p>
+  </div>
+  <div class="card">
+    <h2>Equipe e acessos</h2>
+    <p style="margin:0 0 6px;color:var(--mut)">Crie o acesso de cada pessoa com um <b>usuário</b> e uma senha provisória. Sem e-mail.</p>
+    <label>Nome da pessoa</label><input id="eqNome">
+    <label>Usuário (para entrar)</label><input id="eqUsuario" autocapitalize="none" autocomplete="off">
+    <label>Senha provisória (mín. 6)</label><input id="eqSenha" type="text" autocomplete="off">
+    <label>Papel</label><select id="eqPapel"><option value="recepcao">Recepção</option><option value="terapeuta">Terapeuta</option></select>
+    <div id="eqTerBox" hidden><label>Qual terapeuta cadastrada é esta pessoa?</label><select id="eqTer"></select></div>
+    <div id="eqMsg"></div>
+    <div class="row" style="margin-top:8px"><button id="eqAdd">Criar acesso</button></div>
+    <div id="listaEquipe" style="margin-top:12px"></div>
+  </div>
+  <div class="card">
+    <h2>Backup</h2>
+    <p style="margin:0 0 10px;color:var(--mut)">Baixa um arquivo com terapias, terapeutas e chamadas. Faça de vez em quando.</p>
+    <button class="ghost" id="backup">⬇️ Baixar cópia dos dados</button>
+  </div>
+  <div id="extras"></div>
+</main>
+<script type="module">
+import {ouvir,listar,obter,definir,apagar,criarContaEquipe} from "./store.js";
+import {exigir,topo,formatarCodigo,msgErro,slug,chaveAcesso,emailEquipe,cartaoSenha} from "./sessao.js";
+const $=id=>document.getElementById(id);
+const perfil=await exigir(["admin"]);
+topo(perfil,"Administração");
+const loc=perfil.loc,B=`locais/${loc}`,sl=perfil.local.slug;
+$("codigoLocal").textContent=formatarCodigo(loc);$("nomeLocal").textContent=perfil.local.nome;
+let ters=[];
+const esc=s=>String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;");
+ouvir(`${B}/terapeutas`,l=>{ters=l.sort((a,b)=>a.nome.localeCompare(b.nome));$("eqTer").innerHTML=ters.map(t=>`<option value="${t.id}">${esc(t.nome)}</option>`).join("");desenharEquipe()});
+const emsg=(t,ok)=>{$("eqMsg").innerHTML=`<div class="${ok?"ok-msg":"erro"}"></div>`;$("eqMsg").firstChild.textContent=t};
+$("eqPapel").onchange=()=>$("eqTerBox").hidden=$("eqPapel").value!=="terapeuta";
+
+$("eqAdd").onclick=async()=>{
+  const nome=$("eqNome").value.trim(),us=slug($("eqUsuario").value),senha=$("eqSenha").value,papel=$("eqPapel").value;
+  const terapeutaId=papel==="terapeuta"?$("eqTer").value:"";
+  if(!nome||!us||!senha){emsg("Preencha nome, usuário e senha.");return}
+  if(papel==="terapeuta"&&!terapeutaId){emsg("Cadastre a terapeuta na Recepção e escolha qual é ela.");return}
+  $("eqAdd").disabled=true;
+  try{
+    const chave=chaveAcesso(us,sl);
+    if(await obter("acessos/"+chave))throw {message:"Já existe esse usuário neste local. Escolha outro."};
+    const uid=await criarContaEquipe(emailEquipe(chave,1),senha);
+    await definir(`usuarios/${uid}`,{loc,papel,nome,usuario:us,terapeutaId,v:1,criadoEm:Date.now()});
+    await definir(`acessos/${chave}`,{loc,v:1});
+    emsg(`Acesso criado. Passe para ${nome}: local "${perfil.local.nome}", usuário "${us}" e a senha provisória.`,true);
+    ["eqNome","eqUsuario","eqSenha"].forEach(i=>$(i).value="");
+  }catch(e){emsg(msgErro(e))}
+  $("eqAdd").disabled=false;
+};
+
+let equipe=[];
+ouvir("usuarios",l=>{equipe=l;desenharEquipe()},["loc","==",loc]);
+function desenharEquipe(){
+  const box=$("listaEquipe");box.innerHTML="";
+  const nomes={admin:"Administrador",recepcao:"Recepção",terapeuta:"Terapeuta"};
+  equipe.slice().sort((a,b)=>(a.nome||"").localeCompare(b.nome||"")).forEach(u=>{
+    const d=document.createElement("div");d.className="item";d.innerHTML="<div><b></b><small></small></div>";
+    d.querySelector("b").textContent=u.nome||u.email;
+    const t=ters.find(x=>x.id===u.terapeutaId);
+    d.querySelector("small").textContent=`${u.usuario?"usuário: "+u.usuario:u.email} · ${nomes[u.papel]||u.papel}${t?" · "+t.nome:""}`;
+    if(u.id!==perfil.uid&&u.usuario){
+      const box2=document.createElement("div");box2.className="row";
+      const rs=document.createElement("button");rs.className="ghost";rs.textContent="Redefinir senha";rs.onclick=()=>redefinir(u);
+      const rm=document.createElement("button");rm.className="ghost";rm.textContent="Remover acesso";rm.onclick=()=>remover(u);
+      box2.append(rs,rm);d.append(box2);
+    }
+    box.append(d);
+  });
+}
+async function remover(u){
+  if(!confirm(`Remover o acesso de ${u.nome}? Ela deixa de conseguir entrar.`))return;
+  try{await apagar(`usuarios/${u.id}`);await apagar(`acessos/${chaveAcesso(u.usuario,sl)}`)}catch(e){emsg(msgErro(e))}
+}
+async function redefinir(u){
+  const nova=prompt(`Nova senha provisória para ${u.nome} (mín. 6 caracteres):`);
+  if(!nova)return;
+  try{
+    const chave=chaveAcesso(u.usuario,sl),v=(u.v||1)+1;
+    const uid=await criarContaEquipe(emailEquipe(chave,v),nova);
+    const {id,...dados}=u;
+    await definir(`usuarios/${uid}`,{...dados,v});
+    await definir(`acessos/${chave}`,{loc,v});
+    await apagar(`usuarios/${u.id}`);
+    emsg(`Senha de ${u.nome} redefinida. Passe a nova senha provisória.`,true);
+  }catch(e){emsg(msgErro(e))}
+}
+
+$("backup").onclick=async()=>{
+  const [a,b,c]=await Promise.all([listar(`${B}/terapias`),listar(`${B}/terapeutas`),listar(`${B}/chamadas`)]);
+  const blob=new Blob([JSON.stringify({local:perfil.local.nome,codigo:loc,exportadoEm:new Date().toISOString(),terapias:a,terapeutas:b,chamadas:c},null,2)],{type:"application/json"});
+  const l=document.createElement("a");l.href=URL.createObjectURL(blob);l.download=`backup-${loc}-${new Date().toISOString().slice(0,10)}.json`;l.click();
+};
+cartaoSenha($("extras"));
+</script></body></html>

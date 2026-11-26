@@ -1,5 +1,5 @@
 // Ajudantes de sessão: exige login, descobre o local do usuário, monta o topo.
-import { onUser, obter, sair } from "./store.js";
+import { onUser, obter, sair, trocarSenha } from "./store.js";
 
 export const destino = (papel) => (papel === "terapeuta" ? "terapeuta.html" : "recepcao.html");
 const ALFABETO = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // sem 0/O/1/I para não confundir
@@ -7,6 +7,11 @@ export function gerarCodigo(n = 8) {
   const b = new Uint32Array(n); crypto.getRandomValues(b);
   return Array.from(b, (x) => ALFABETO[x % ALFABETO.length]).join("");
 }
+// "Nome do local" / "usuário" -> texto simples (a-z, 0-9, hífen)
+export const slug = (s) => (s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+// Funcionários não têm e-mail: o login vira um e-mail interno (nunca recebe mensagens).
+export const chaveAcesso = (usuario, slugLocal) => `${slug(usuario)}.${slugLocal}`;
+export const emailEquipe = (chave, v) => `${chave}.v${v}@painel-chamadas.invalid`;
 export const limparCodigo = (c) => (c || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
 export const formatarCodigo = (c) => c.replace(/(.{4})(?=.)/g, "$1-");
 
@@ -18,6 +23,7 @@ export function msgErro(e) {
   if (/invalid-email/.test(c)) return "E-mail inválido.";
   if (/too-many-requests/.test(c)) return "Muitas tentativas. Aguarde um pouco e tente de novo.";
   if (/permission-denied/.test(c)) return "Sem permissão para fazer isso.";
+  if (/requires-recent-login/.test(c)) return "Por segurança, saia, entre de novo e repita.";
   if (/network/.test(c)) return "Sem internet. Tente de novo.";
   return (e && e.message) || "Algo deu errado.";
 }
@@ -45,4 +51,17 @@ export function topo(perfil, titulo) {
   h.querySelector("h1").textContent = titulo;
   h.querySelector("small").textContent = `${perfil.local.nome} · ${perfil.nome || perfil.email}`;
   h.querySelector("#sair").onclick = async () => { await sair(); location.replace("index.html"); };
+}
+
+// Cartão "Trocar minha senha" (todas as telas logadas)
+export function cartaoSenha(onde) {
+  const d = document.createElement("div");
+  d.className = "card";
+  d.innerHTML = '<h2>Trocar minha senha</h2><div class="row"><input type="password" placeholder="Nova senha (mín. 6)" autocomplete="new-password"><button>Trocar</button></div><div class="m"></div>';
+  const m = d.querySelector(".m"), i = d.querySelector("input");
+  d.querySelector("button").onclick = async () => {
+    try { await trocarSenha(i.value); i.value = ""; m.innerHTML = '<div class="ok-msg">Senha alterada.</div>'; }
+    catch (e) { m.innerHTML = '<div class="erro"></div>'; m.firstChild.textContent = msgErro(e); }
+  };
+  onde.append(d);
 }

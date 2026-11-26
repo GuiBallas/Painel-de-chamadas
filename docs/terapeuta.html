@@ -17,15 +17,17 @@
     </div>
     <div class="card"><h2>Minhas crianças</h2><div id="lista"></div></div>
   </div>
+  <div id="extras"></div>
 </main>
 <script type="module">
 import {ouvir,obter,atualizar,MODO,inicioDoDia} from "./store.js";
-import {exigir,topo} from "./sessao.js";
+import {exigir,topo,cartaoSenha} from "./sessao.js";
 const $=id=>document.getElementById(id);
 const perfil=await exigir(["terapeuta"]);
 topo(perfil,"Terapeuta");
 if(MODO==="local")$("modo").innerHTML='<div class="aviso">⚠️ Modo teste (sem Firebase): só neste navegador.</div>';
 const B=`locais/${perfil.loc}`,meu=perfil.terapeutaId;
+cartaoSenha($("extras"));
 let vistos=new Map(),primeira=true,reg=null,beepCtx=null,ultima=[];
 if(!meu){$("semLink").hidden=false}
 else{

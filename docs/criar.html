@@ -5,10 +5,10 @@
 <header><h1>Criar meu local</h1><a class="voltar" href="index.html">início</a></header>
 <main>
   <div class="card" id="form">
-    <p>Você será o <b>administrador</b> do local: cadastra terapias, terapeutas e a equipe.</p>
+    <p>Você será o <b>administrador</b> do local: cadastra terapias, terapeutas e a equipe. A equipe entra com o <b>nome do local</b>, um usuário e uma senha, sem precisar de e-mail.</p>
     <label>Nome do local</label><input id="local" placeholder="Nome do local" autocomplete="off">
     <label>Seu nome</label><input id="nome" autocomplete="name">
-    <label>Seu e-mail (será o seu login)</label><input id="email" type="email" autocomplete="email">
+    <label>Seu e-mail (só para recuperar a senha)</label><input id="email" type="email" autocomplete="email">
     <label>Senha (mínimo 6 caracteres)</label><input id="senha" type="password" autocomplete="new-password">
     <div id="msg"></div>
     <div class="row" style="margin-top:12px"><button id="criar">Criar local</button></div>
@@ -21,8 +21,8 @@
   </div>
 </main>
 <script type="module">
-import {criarConta,lote,sair} from "./store.js";
-import {gerarCodigo,formatarCodigo,msgErro} from "./sessao.js";
+import {criarConta,entrar,lote} from "./store.js";
+import {gerarCodigo,formatarCodigo,msgErro,slug} from "./sessao.js";
 const $=id=>document.getElementById(id);
 $("criar").onclick=async()=>{
   const local=$("local").value.trim(),nome=$("nome").value.trim(),email=$("email").value.trim(),senha=$("senha").value;
@@ -30,19 +30,24 @@ $("criar").onclick=async()=>{
   if(!local||!nome||!email||!senha){$("msg").innerHTML='<div class="erro">Preencha todos os campos.</div>';return}
   $("criar").disabled=true;
   try{
-    const uid=await criarConta(email,senha);
+    const sl=slug(local);
+    if(!sl)throw {message:"Escolha um nome de local com letras ou números."};
+    let uid;
+    try{uid=await criarConta(email,senha)}
+    catch(e){if(/email-already-in-use/.test(e.code||"")){try{uid=await entrar(email,senha)}catch{throw e}}else throw e}
     let cod,ultimo;
     for(let i=0;i<4;i++){
       cod=gerarCodigo(8);
       try{
         await lote([
-          {path:`locais/${cod}`,data:{nome:local,donoUid:uid,criadoEm:Date.now()}},
+          {path:`locais/${cod}`,data:{nome:local,slug:sl,donoUid:uid,criadoEm:Date.now()}},
+          {path:`nomes/${sl}`,data:{loc:cod}},
           {path:`usuarios/${uid}`,data:{loc:cod,papel:"admin",nome,email,criadoEm:Date.now()}},
           {path:`locais/${cod}/privado/config`,data:{ntfy:gerarCodigo(14).toLowerCase()}},
         ]);ultimo=null;break;
       }catch(e){ultimo=e}
     }
-    if(ultimo)throw ultimo;
+    if(ultimo)throw (/permission/.test(ultimo.code||"")?{message:"Já existe um local com esse nome (ou este e-mail já administra outro local). Escolha outro nome."}:ultimo);
     $("form").hidden=true;$("pronto").hidden=false;$("codigo").textContent=formatarCodigo(cod);
   }catch(e){$("msg").innerHTML='<div class="erro"></div>';$("msg").firstChild.textContent=msgErro(e);$("criar").disabled=false}
 };
