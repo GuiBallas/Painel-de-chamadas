@@ -40,7 +40,7 @@ $("trocar").onclick=()=>{localStorage.removeItem("terapeutaId");meu=null;entrar(
 function entrar(){
   const t=ters.find(x=>x.id===meu);
   $("escolha").hidden=!!t;$("painel").hidden=!t;
-  if(t){$("quem").textContent=t.nome;$("topico").textContent=`${NTFY_PREFIXO}-${slug(t.nome)}`}
+  if(t){marcarVistos();desenharLista();$("quem").textContent=t.nome;$("topico").textContent=`${NTFY_PREFIXO}-${slug(t.nome)}`}
 }
 
 $("avisos").onclick=async()=>{
@@ -57,22 +57,28 @@ async function avisar(c){
   }
 }
 
+let ultima=[];
+const minhasDe=l=>{const hoje=new Date().setHours(0,0,0,0);
+  return l.filter(c=>c.terapeutaId===meu&&(c.chegouEm||0)>=hoje&&c.status!=="finalizado").sort((a,b)=>a.chegouEm-b.chegouEm)};
+function marcarVistos(){minhasDe(ultima).forEach(c=>vistos.set(c.id,c.avisoTs||c.chegouEm))}
 listen("chamadas",l=>{
-  const hoje=new Date().setHours(0,0,0,0);
-  const minhas=l.filter(c=>c.terapeutaId===meu&&(c.chegouEm||0)>=hoje&&c.status!=="finalizado").sort((a,b)=>a.chegouEm-b.chegouEm);
+  ultima=l;const minhas=minhasDe(l);
   minhas.forEach(c=>{const k=c.avisoTs||c.chegouEm;if(vistos.get(c.id)!==k){vistos.set(c.id,k);if(!primeira&&c.status!=="atendimento")avisar(c)}});
-  primeira=false;
+  primeira=false;desenharLista();
+});
+function desenharLista(){
+  const minhas=minhasDe(ultima);
   const box=$("lista");box.innerHTML="";
   if(!minhas.length){box.innerHTML='<div class="vazio">Nenhuma criança aguardando.</div>';return}
   minhas.forEach(c=>{
     const d=document.createElement("div");d.className="item";
     const hora=new Date(c.chegouEm).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"});
-    d.innerHTML=`<div><b></b><small>chegou ${hora}</small></div><span class="tag ${c.status}">${c.status==="atendimento"?"Em atendimento":c.status==="chamando"?"Chamando":"Aguardando"}</span>`;
+    d.innerHTML=`<div><b></b><small>${c.terapiaNome?c.terapiaNome+" · ":""}chegou ${hora}</small></div><span class="tag ${c.status}">${c.status==="atendimento"?"Em atendimento":c.status==="chamando"?"Chamando":"Aguardando"}</span>`;
     d.querySelector("b").textContent=c.crianca;
     const acoes=document.createElement("div");
     if(c.status!=="atendimento"){const b=document.createElement("button");b.className="ok";b.textContent="Iniciar atendimento";b.onclick=()=>patch("chamadas",c.id,{status:"atendimento"});acoes.append(b)}
     else{const b=document.createElement("button");b.className="ghost";b.textContent="Finalizar";b.onclick=()=>patch("chamadas",c.id,{status:"finalizado"});acoes.append(b)}
     d.append(acoes);box.append(d);
   });
-});
+}
 </script></body></html>

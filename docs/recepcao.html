@@ -12,9 +12,18 @@
     <label>Terapeuta</label>
     <select id="ter"></select>
     <div class="row" style="margin-top:12px"><button class="ok" id="chegou">Avisar terapeuta: chegou</button></div>
-    <details style="margin-top:12px"><summary>Cadastrar terapeuta</summary>
-      <div class="row" style="margin-top:8px"><input id="novaTer" placeholder="Nome da terapeuta"><button id="addTer">Adicionar</button></div>
-      <div id="listaTer" style="margin-top:8px"></div>
+  </div>
+  <div class="card">
+    <h2>Cadastros</h2>
+    <details open><summary><b>Terapias</b></summary>
+      <div class="row" style="margin-top:8px"><input id="novaTerapia" placeholder="Ex.: Fonoaudiologia"><button id="addTerapia">Adicionar</button></div>
+      <div id="listaTerapias" style="margin-top:8px"></div>
+    </details>
+    <details style="margin-top:12px" open><summary><b>Terapeutas</b></summary>
+      <label>Nome da terapeuta</label><input id="novaTer" placeholder="Nome da terapeuta">
+      <label>Terapia dela</label><select id="novaTerTerapia"></select>
+      <div class="row" style="margin-top:8px"><button id="addTer">Adicionar terapeuta</button></div>
+      <div id="listaTer" style="margin-top:10px"></div>
     </details>
   </div>
   <div class="card">
@@ -30,7 +39,8 @@ import {CLINICA,NTFY_PREFIXO} from "./config.js";
 import {listen,add,patch,remove,MODO,slug} from "./store.js";
 const $=id=>document.getElementById(id);
 if(MODO==="local")$("modo").innerHTML='<div class="aviso">⚠️ Modo teste (sem Firebase): só funciona neste navegador.</div>';
-let ters=[],chamadas=[];
+let ters=[],terapias=[],chamadas=[];
+const esc=s=>String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;");
 
 function ntfy(terapeuta,titulo,msg){
   // Push no celular via ntfy.sh (gratuito). JSON mantém acentos corretos.
@@ -38,18 +48,38 @@ function ntfy(terapeuta,titulo,msg){
     topic:`${NTFY_PREFIXO}-${slug(terapeuta)}`,title:titulo,message:msg,priority:5,tags:["bell"]})}).catch(()=>{});
 }
 
-listen("terapeutas",l=>{ters=l.sort((a,b)=>a.nome.localeCompare(b.nome));
-  $("ter").innerHTML=ters.length?ters.map(t=>`<option value="${t.id}">${t.nome.replace(/</g,"&lt;")}</option>`).join(""):'<option value="">(cadastre uma terapeuta abaixo)</option>';
-  $("listaTer").innerHTML="";ters.forEach(t=>{const d=document.createElement("div");d.className="item";d.innerHTML="<span></span>";d.firstChild.textContent=t.nome;
-    const b=document.createElement("button");b.className="ghost";b.textContent="Remover";b.onclick=()=>confirm("Remover "+t.nome+"?")&&remove("terapeutas",t.id);d.append(b);$("listaTer").append(d)});
-});
-$("addTer").onclick=()=>{const n=$("novaTer").value.trim();if(n){add("terapeutas",{nome:n});$("novaTer").value=""}};
+function opcoesTerapia(sel){return '<option value="">(sem terapia)</option>'+terapias.map(t=>`<option value="${t.id}"${t.id===sel?" selected":""}>${esc(t.nome)}</option>`).join("")}
+const nomeTerapia=id=>terapias.find(t=>t.id===id)?.nome||"";
+const rotuloTer=t=>t.nome+(nomeTerapia(t.terapiaId)?" — "+nomeTerapia(t.terapiaId):"");
+
+function desenharCadastros(){
+  const cur=$("ter").value;
+  $("ter").innerHTML=ters.length?ters.map(t=>`<option value="${t.id}">${esc(rotuloTer(t))}</option>`).join(""):'<option value="">(cadastre uma terapeuta abaixo)</option>';
+  if(cur)$("ter").value=cur;
+  const nt=$("novaTerTerapia").value;$("novaTerTerapia").innerHTML=opcoesTerapia(nt);
+  $("listaTerapias").innerHTML=terapias.length?"":'<div class="vazio">Nenhuma terapia cadastrada.</div>';
+  terapias.forEach(t=>{const d=document.createElement("div");d.className="item";d.innerHTML="<b></b>";d.firstChild.textContent=t.nome;
+    const n=ters.filter(x=>x.terapiaId===t.id).length;
+    const b=document.createElement("button");b.className="ghost";b.textContent="Remover";
+    b.onclick=()=>confirm(`Remover a terapia ${t.nome}?`+(n?` ${n} terapeuta(s) ficarão sem terapia.`:""))&&(ters.filter(x=>x.terapiaId===t.id).forEach(x=>patch("terapeutas",x.id,{terapiaId:""})),remove("terapias",t.id));
+    d.append(b);$("listaTerapias").append(d)});
+  $("listaTer").innerHTML=ters.length?"":'<div class="vazio">Nenhuma terapeuta cadastrada.</div>';
+  ters.forEach(t=>{const d=document.createElement("div");d.className="item";d.innerHTML="<div><b></b></div>";d.querySelector("b").textContent=t.nome;
+    const s=document.createElement("select");s.style.width="auto";s.innerHTML=opcoesTerapia(t.terapiaId);
+    s.onchange=()=>patch("terapeutas",t.id,{terapiaId:s.value});
+    const b=document.createElement("button");b.className="ghost";b.textContent="Remover";b.onclick=()=>confirm("Remover "+t.nome+"?")&&remove("terapeutas",t.id);
+    const box=document.createElement("div");box.className="row";box.append(s,b);d.append(box);$("listaTer").append(d)});
+}
+listen("terapias",l=>{terapias=l.sort((a,b)=>a.nome.localeCompare(b.nome));desenharCadastros()});
+listen("terapeutas",l=>{ters=l.sort((a,b)=>a.nome.localeCompare(b.nome));desenharCadastros()});
+$("addTerapia").onclick=()=>{const n=$("novaTerapia").value.trim();if(n){add("terapias",{nome:n});$("novaTerapia").value=""}};
+$("addTer").onclick=()=>{const n=$("novaTer").value.trim();if(!n)return;add("terapeutas",{nome:n,terapiaId:$("novaTerTerapia").value});$("novaTer").value=""};
 
 $("chegou").onclick=async()=>{
   const nome=$("nome").value.trim(),t=ters.find(x=>x.id===$("ter").value);
   if(!nome||!t){alert("Informe o nome da criança e a terapeuta.");return}
-  await add("chamadas",{crianca:nome,terapeutaId:t.id,terapeutaNome:t.nome,status:"aguardando",chegouEm:Date.now(),avisoTs:Date.now()});
-  ntfy(t.nome,"Criança chegou",`${nome} chegou e está aguardando.`);
+  await add("chamadas",{crianca:nome,terapeutaId:t.id,terapeutaNome:t.nome,terapiaNome:nomeTerapia(t.terapiaId),status:"aguardando",chegouEm:Date.now(),avisoTs:Date.now()});
+  ntfy(t.nome,"Criança chegou",`${nome} chegou${nomeTerapia(t.terapiaId)?" ("+nomeTerapia(t.terapiaId)+")":""} e está aguardando.`);
   $("nome").value="";$("nome").focus();
 };
 
@@ -64,7 +94,7 @@ function desenhar(){
     const d=document.createElement("div");d.className="item";
     const hora=new Date(c.chegouEm).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"});
     d.innerHTML=`<div><b></b><small></small></div><span class="tag ${c.status}">${rotulo[c.status]}</span>`;
-    d.querySelector("b").textContent=c.crianca;d.querySelector("small").textContent=`${c.terapeutaNome} · chegou ${hora}`;
+    d.querySelector("b").textContent=c.crianca;d.querySelector("small").textContent=`${c.terapeutaNome}${c.terapiaNome?" · "+c.terapiaNome:""} · chegou ${hora}`;
     const acoes=document.createElement("div");acoes.className="row";
     const avisar=document.createElement("button");avisar.textContent="🔔 Avisar terapeuta";
     avisar.onclick=()=>{patch("chamadas",c.id,{avisoTs:Date.now()});ntfy(c.terapeutaNome,"Criança chegou",`${c.crianca} está aguardando.`);
