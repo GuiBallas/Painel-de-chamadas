@@ -3,6 +3,8 @@
 Sistema genérico para chamar pessoas por uma TV e avisar profissionais no celular.
 
 ## Como funciona
+A página inicial tem 3 caminhos: **Entrar em uma sala** (TV, só o código), **Entrar no meu local** (recepção, terapeutas e administrador: o sistema abre a tela certa para cada papel) e **Criar meu local**.
+
 - **Local**: cada espaço é um "local", com nome e um **código** (ex.: `QAP6-NNMP`). Os dados de um local ficam separados dos outros.
 - **📺 Painel (TV)**: digita só o código do local. Mostra e fala as chamadas.
 - **🧾 Recepção** e **🩺 Terapeuta**: entram com **nome do local + usuário + senha** (sem e-mail).
