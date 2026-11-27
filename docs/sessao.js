@@ -48,6 +48,16 @@ export function msgErro(e) {
 const primeiroUsuario = () => new Promise((res) => { let ok = false; onUser((u) => { if (!ok) { ok = true; res(u); } }); });
 const parar = () => new Promise(() => {});
 
+// Se algo falhar sem querer, mostra um aviso na tela (em vez de a página ficar "morta" em silêncio).
+function mostrarFalha(e) {
+  const msg = (e && (e.message || e.code)) || String(e);
+  let b = document.getElementById("falha");
+  if (!b) { b = document.createElement("div"); b.id = "falha"; b.style.cssText = "position:fixed;left:0;right:0;bottom:0;z-index:99;background:#8a1c1c;color:#fff;padding:12px 16px;font:14px system-ui"; document.body.append(b); }
+  b.textContent = "Algo deu errado: " + msg + (/permission|permiss/i.test(msg) ? " — confira se as regras do Firestore foram publicadas (arquivo firestore.rules)." : "");
+}
+addEventListener("unhandledrejection", (ev) => mostrarFalha(ev.reason));
+addEventListener("error", (ev) => mostrarFalha(ev.error || ev.message));
+
 export const LIVRE = ACESSO_LIVRE;
 // Modo livre: cria (se preciso) o local de teste "demo", sem login.
 export async function garantirLocalLivre() {

@@ -15,7 +15,7 @@
     <h2>Cor do local</h2>
     <p style="margin:0 0 10px;color:var(--mut)">Pinta botões, títulos e destaques do site para a recepção, terapeutas e administração. Na TV, vira a cor do fundo (se você não personalizar a tela).</p>
     <div class="row" id="paleta" style="gap:10px;margin-bottom:10px"></div>
-    <div class="row"><input type="color" id="corLocal" style="height:48px;max-width:90px"><button id="corSalvar">Salvar cor</button><button class="ghost" id="corPadrao">Voltar ao padrão</button></div>
+    <div class="row"><button id="corSalvar">Salvar cor</button><button class="ghost" id="corPadrao">Voltar ao padrão</button></div>
     <div id="corMsg"></div>
   </div>
   <div class="card">
@@ -57,7 +57,7 @@
 </main>
 <script type="module">
 import {ouvir,listar,obter,definir,criar,apagar,atualizar,criarContaEquipe,inicioDoDia} from "./store.js";
-import {aplicarCor,PADRAO_COR,hexOk} from "./cor.js";
+import {aplicarCor,PADRAO_COR,hexOk,lum} from "./cor.js";
 import {LIVRE,exigir,topo,formatarCodigo,msgErro,slug,chaveAcesso,emailEquipe,cartaoSenha,porHorario,infoCrianca,gerarCodigo,grupoCopiar} from "./sessao.js";
 const $=id=>document.getElementById(id);
 const perfil=await exigir(["admin"]);
@@ -89,13 +89,13 @@ function desenharGeral(){
 const emsg=(t,ok)=>{$("eqMsg").innerHTML=`<div class="${ok?"ok-msg":"erro"}"></div>`;$("eqMsg").firstChild.textContent=t};
 // ---------- cor do local ----------
 const CORES=["#1f7ae0","#0e9f6e","#e08a00","#d64545","#8b5cf6","#e83e8c","#0891b2","#475569"];
-let corAtual=hexOk(perfil.local.cor)?perfil.local.cor:PADRAO_COR;
-$("corLocal").value=corAtual;
-CORES.forEach(c=>{const b=document.createElement("button");b.title=c;b.style.cssText=`background:${c};width:40px;height:40px;padding:0;border-radius:50%;border:3px solid var(--card);box-shadow:0 0 0 1px var(--bd)`;b.onclick=()=>{$("corLocal").value=c;aplicarCor(c)};$("paleta").append(b)});
-$("corLocal").oninput=()=>aplicarCor($("corLocal").value);
+let corAtual=hexOk(perfil.local.cor)?perfil.local.cor:PADRAO_COR,corEscolhida=corAtual;
+function marcarCor(){document.querySelectorAll("#paleta button").forEach(b=>{const on=b.dataset.cor===corEscolhida;b.style.boxShadow=on?"0 0 0 3px var(--tx)":"0 0 0 1px var(--bd)";b.textContent=on?"✓":"";b.style.color=lum(b.dataset.cor)>0.45?"#10202f":"#fff";b.style.fontWeight="800"})}
+CORES.forEach(c=>{const b=document.createElement("button");b.dataset.cor=c;b.title=c;b.style.cssText=`background:${c};width:44px;height:44px;padding:0;border-radius:50%;border:3px solid var(--card)`;b.onclick=()=>{corEscolhida=c;aplicarCor(c);marcarCor()};$("paleta").append(b)});
+marcarCor();
 const cormsg=(t,ok)=>{$("corMsg").innerHTML=`<div class="${ok?"ok-msg":"erro"}"></div>`;$("corMsg").firstChild.textContent=t};
-$("corSalvar").onclick=async()=>{try{await atualizar(`locais/${loc}`,{cor:$("corLocal").value});corAtual=$("corLocal").value;cormsg("Cor salva para todo o local.",true)}catch(e){cormsg(msgErro(e))}};
-$("corPadrao").onclick=async()=>{try{await atualizar(`locais/${loc}`,{cor:""});aplicarCor("");$("corLocal").value=PADRAO_COR;corAtual=PADRAO_COR;cormsg("Voltou à cor padrão.",true)}catch(e){cormsg(msgErro(e))}};
+$("corSalvar").onclick=async()=>{try{await atualizar(`locais/${loc}`,{cor:corEscolhida});corAtual=corEscolhida;cormsg("Cor salva para todo o local.",true)}catch(e){cormsg(msgErro(e))}};
+$("corPadrao").onclick=async()=>{try{await atualizar(`locais/${loc}`,{cor:""});aplicarCor("");corEscolhida=PADRAO_COR;corAtual=PADRAO_COR;marcarCor();cormsg("Voltou à cor padrão.",true)}catch(e){cormsg(msgErro(e))}};
 
 // ---------- convites ----------
 const BASE=location.href.replace(/[^/]*([?#].*)?$/,"");
