@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Terapeuta</title><link rel="stylesheet" href="style.css"></head>
+<link rel="manifest" href="manifest.json"><meta name="theme-color" content="#1f7ae0"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><title>Terapeuta</title><link rel="stylesheet" href="style.css"></head>
 <body>
 <header id="topo"></header>
 <main>
@@ -22,12 +22,14 @@
 <script type="module">
 import {ouvir,obter,atualizar,MODO,inicioDoDia} from "./store.js";
 import {exigir,topo,cartaoSenha,porHorario,infoCrianca} from "./sessao.js";
+import {cartaoInstalar} from "./pwa.js";
 const $=id=>document.getElementById(id);
 const perfil=await exigir(["terapeuta"]);
 topo(perfil,"Terapeuta");
 if(MODO==="local")$("modo").innerHTML='<div class="aviso">⚠️ Modo teste (sem Firebase): só neste navegador.</div>';
 const B=`locais/${perfil.loc}`,meu=perfil.terapeutaId;
 cartaoSenha($("extras"));
+cartaoInstalar($("extras"));
 let vistos=new Map(),primeira=true,reg=null,beepCtx=null,ultima=[];
 if(!meu){$("semLink").hidden=false}
 else{

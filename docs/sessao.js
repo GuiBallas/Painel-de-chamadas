@@ -77,3 +77,17 @@ export function cartaoSenha(onde) {
   };
   onde.append(d);
 }
+
+// Campo com o link e o botão "Copiar" colado ao lado.
+export function grupoCopiar(texto) {
+  const g = document.createElement("div"); g.className = "copia";
+  const i = document.createElement("input"); i.readOnly = true; i.value = texto;
+  const b = document.createElement("button"); b.textContent = "Copiar";
+  b.onclick = async () => {
+    try { await navigator.clipboard.writeText(texto); }
+    catch { i.select(); document.execCommand("copy"); }
+    b.textContent = "Copiado ✓"; setTimeout(() => (b.textContent = "Copiar"), 1800);
+  };
+  i.onfocus = () => i.select();
+  g.append(i, b); return g;
+}

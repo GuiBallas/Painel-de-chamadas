@@ -42,7 +42,7 @@ async function firebaseImpl() {
     definir: (p, d) => F.setDoc(ref(p), d),
     atualizar: (p, d) => F.updateDoc(ref(p), d),
     apagar: (p) => F.deleteDoc(ref(p)),
-    lote: async (ops) => { const b = F.writeBatch(db); ops.forEach((o) => b.set(ref(o.path), o.data)); await b.commit(); },
+    lote: async (ops) => { const b = F.writeBatch(db); ops.forEach((o) => (o.merge ? b.set(ref(o.path), o.data, { merge: true }) : b.set(ref(o.path), o.data))); await b.commit(); },
   };
 }
 
@@ -78,7 +78,7 @@ function localImpl() {
     async definir(p, d) { const db = J(KEY); db[p] = d; gravar(db); },
     async atualizar(p, d) { const db = J(KEY); if (db[p]) { db[p] = { ...db[p], ...d }; gravar(db); } },
     async apagar(p) { const db = J(KEY); delete db[p]; gravar(db); },
-    async lote(ops) { const db = J(KEY); if (ops.some((o) => /^(locais\/[^/]+|nomes\/[^/]+)$/.test(o.path) && db[o.path])) throw erro("permission-denied"); ops.forEach((o) => (db[o.path] = o.data)); gravar(db); },
+    async lote(ops) { const db = J(KEY); if (ops.some((o) => /^(locais\/[^/]+|nomes\/[^/]+)$/.test(o.path) && db[o.path])) throw erro("permission-denied"); ops.forEach((o) => (db[o.path] = o.merge ? { ...(db[o.path] || {}), ...o.data } : o.data)); gravar(db); },
   };
 }
 

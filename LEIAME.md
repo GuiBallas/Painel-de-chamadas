@@ -10,6 +10,8 @@ A página inicial tem 3 caminhos: **Entrar em uma sala** (TV, só o código), **
 - **🧾 Recepção** e **🩺 Terapeuta**: entram com **nome do local + usuário + senha** (sem e-mail).
 - **⚙️ Administração** (botão no topo da Recepção, só para o administrador): código do local, criar/remover acessos da equipe, **redefinir senha** de qualquer pessoa e baixar backup.
 - **📺 Configurar a TV** (na Administração): um quadro 16:9 onde a dona arrasta, redimensiona e colore cada elemento (nome chamado, mensagem, caixas, textos, relógio, nome do local, últimas chamadas). A TV atualiza sozinha.
+- **Convite** (Administração → Convidar pessoa): a dona informa nome e onde a pessoa trabalha e recebe um link (botão **Copiar**). A pessoa abre o link, confirma o nome e **escolhe o próprio usuário e senha** (a administração nunca sabe a senha). O link vale **7 dias** e só funciona **uma vez**. Dá para cancelar convites pendentes e "Redefinir por convite". A criação com senha provisória continua disponível como alternativa.
+- **Instalar no celular**: depois de aceitar o convite (e na tela da terapeuta) há o cartão "Instalar no celular": Android (botão, pelo Chrome) e iPhone (Safari → Compartilhar → Adicionar à Tela de Início). É o próprio site instalado como aplicativo, sem loja.
 - **Administrador**: quem cria o local. Entra com **e-mail + senha** (o e-mail serve para recuperar a senha por link).
 
 ## Configuração única (Firebase, plano gratuito Spark)
@@ -24,6 +26,7 @@ A página inicial tem 3 caminhos: **Entrar em uma sala** (TV, só o código), **
 1. Abra o site → **Criar meu local** → nome do local, seu nome, e-mail e senha. Anote o **código**.
 2. Na recepção: cadastre as **terapias**, depois as **terapeutas** (cada uma ligada a uma terapia).
 3. **Administração → Equipe e acessos**: crie o acesso de cada pessoa (usuário + senha provisória) e passe o nome do local, o usuário e a senha.
+3b. Ou use **Convidar pessoa** (recomendado): copie o link e envie; a pessoa define o próprio usuário e senha.
 4. Na TV: abra o site → **Painel (TV)** → digite o código → **ATIVAR SOM** (uma vez).
 5. Celular da terapeuta: entrar → **Ativar avisos**; para aviso com tela bloqueada, instale o app **ntfy** e assine o tópico mostrado na tela.
 

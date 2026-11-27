@@ -12,6 +12,19 @@ service cloud.firestore {
     function admin(loc) { return membro(loc) && perfil().papel == 'admin'; }
     function recep(loc) { return membro(loc) && perfil().papel in ['admin', 'recepcao']; }
 
+    // Convites: o link (token secreto) permite criar UM acesso, uma vez, dentro do prazo.
+    function conviteValido(tok, d) {
+      let antes = get(/databases/$(database)/documents/convites/$(tok)).data;
+      let depois = getAfter(/databases/$(database)/documents/convites/$(tok)).data;
+      return antes.usado == false
+        && antes.expiraEm > request.time.toMillis()
+        && antes.loc == d.loc
+        && antes.papel == d.papel
+        && antes.terapeutaId == d.terapeutaId
+        && depois.usado == true
+        && depois.usadoPor == request.auth.uid;
+    }
+
     // Quem é quem: cada pessoa lê só o próprio cadastro; o admin gerencia a equipe do seu local.
     match /usuarios/{uid} {
       allow read: if logado() && (request.auth.uid == uid || admin(resource.data.loc));
@@ -20,7 +33,11 @@ service cloud.firestore {
         || (request.auth.uid == uid
             && request.resource.data.papel == 'admin'
             && !exists(/databases/$(database)/documents/locais/$(request.resource.data.loc))
-            && getAfter(/databases/$(database)/documents/locais/$(request.resource.data.loc)).data.donoUid == uid));
+            && getAfter(/databases/$(database)/documents/locais/$(request.resource.data.loc)).data.donoUid == uid)
+        || (request.auth.uid == uid
+            && request.resource.data.papel in ['recepcao', 'terapeuta']
+            && request.resource.data.convite is string
+            && conviteValido(request.resource.data.convite, request.resource.data)));
       allow update: if logado() && admin(resource.data.loc) && uid != request.auth.uid
                     && request.resource.data.loc == resource.data.loc;
       allow delete: if logado() && admin(resource.data.loc) && uid != request.auth.uid;
@@ -38,9 +55,28 @@ service cloud.firestore {
     // A chave é "usuario.slugdolocal"; o admin só mexe nas chaves do próprio local.
     match /acessos/{chave} {
       allow get: if true;
-      allow create: if logado() && admin(request.resource.data.loc)
-        && chave.split('[.]')[1] == get(/databases/$(database)/documents/locais/$(request.resource.data.loc)).data.slug;
+      allow create: if logado()
+        && chave.split('[.]')[1] == get(/databases/$(database)/documents/locais/$(request.resource.data.loc)).data.slug
+        && (admin(request.resource.data.loc)
+            // ou a própria pessoa que acabou de aceitar um convite (cria só a chave do próprio usuário)
+            || (getAfter(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data.loc == request.resource.data.loc
+                && getAfter(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data.usuario == chave.split('[.]')[0]
+                && getAfter(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data.v == request.resource.data.v));
       allow update: if logado() && admin(resource.data.loc) && request.resource.data.loc == resource.data.loc;
+      allow delete: if logado() && admin(resource.data.loc);
+    }
+
+    match /convites/{tok} {
+      allow get: if true;
+      allow list: if logado() && admin(resource.data.loc);
+      allow create: if logado() && admin(request.resource.data.loc);
+      allow update: if logado() && (
+        admin(resource.data.loc)
+        || (resource.data.usado == false
+            && request.resource.data.usado == true
+            && request.resource.data.usadoPor == request.auth.uid
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['usado', 'usadoPor', 'usadoEm'])
+            && getAfter(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data.convite == tok));
       allow delete: if logado() && admin(resource.data.loc);
     }
 

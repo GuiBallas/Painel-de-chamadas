@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Aceitar convite</title><link rel="stylesheet" href="style.css"></head>
+<body>
+<header><h1>Convite</h1></header>
+<main>
+  <div class="card" id="invalido" hidden><h2>Convite indisponível</h2><p>Este convite já foi usado, venceu ou não existe. Peça um novo link à administração do local.</p><a href="entrar.html">Já tenho acesso: entrar</a></div>
+  <div class="card" id="passo1" hidden>
+    <h2>Você foi convidado(a)</h2>
+    <p id="quem" style="margin:0 0 6px"></p>
+    <label>Confirme o seu nome</label><input id="nome" autocomplete="name">
+    <div class="row" style="margin-top:12px"><button id="ok1">Confirmar</button></div>
+  </div>
+  <div class="card" id="passo2" hidden>
+    <h2>Crie o seu acesso</h2>
+    <p style="margin:0 0 6px;color:var(--mut)">Só você vai saber a sua senha.</p>
+    <label>Usuário (para entrar)</label><input id="usuario" autocapitalize="none" autocomplete="username">
+    <label>Senha (mínimo 6 caracteres)</label><input id="senha" type="password" autocomplete="new-password">
+    <label>Repita a senha</label><input id="senha2" type="password" autocomplete="new-password">
+    <div id="msg"></div>
+    <div class="row" style="margin-top:12px"><button id="ok2">Criar meu acesso</button></div>
+  </div>
+  <div id="passo3" hidden>
+    <div class="card"><h2>Tudo certo ✅</h2><p id="pronto"></p><div class="row"><button id="abrir">Abrir a minha área</button></div></div>
+    <div id="instalar"></div>
+  </div>
+</main>
+<script type="module">
+import {obter,criarConta,lote} from "./store.js";
+import {destino,msgErro,slug,chaveAcesso,emailEquipe} from "./sessao.js";
+import {cartaoInstalar} from "./pwa.js";
+const $=id=>document.getElementById(id);
+const token=new URLSearchParams(location.search).get("c")||"";
+let cv=null,local=null;
+try{cv=token?await obter("convites/"+token):null;if(cv)local=await obter("locais/"+cv.loc)}catch{}
+if(!cv||cv.usado||!local||cv.expiraEm<Date.now()){$("invalido").hidden=false}
+else{
+  const papel=cv.papel==="terapeuta"?"Terapeuta":"Recepção";
+  $("quem").textContent=`${local.nome} — ${papel}`;$("nome").value=cv.nome;$("passo1").hidden=false;
+}
+$("ok1").onclick=()=>{
+  if(!$("nome").value.trim())return;
+  $("usuario").value=slug($("nome").value.trim().split(" ")[0]);
+  $("passo1").hidden=true;$("passo2").hidden=false;$("usuario").focus();
+};
+const erro=t=>{$("msg").innerHTML='<div class="erro"></div>';$("msg").firstChild.textContent=t};
+$("ok2").onclick=async()=>{
+  const us=slug($("usuario").value),senha=$("senha").value;
+  if(us.length<2)return erro("Escolha um usuário com pelo menos 2 letras ou números.");
+  if(senha.length<6)return erro("A senha precisa ter pelo menos 6 caracteres.");
+  if(senha!==$("senha2").value)return erro("As senhas não são iguais.");
+  $("ok2").disabled=true;
+  try{
+    const chave=chaveAcesso(us,cv.slug);
+    if(await obter("acessos/"+chave))throw {message:"Esse usuário já existe neste local. Escolha outro."};
+    let uid,v=1;
+    for(;v<=20;v++){try{uid=await criarConta(emailEquipe(chave,v),senha);break}catch(e){if(!/email-already-in-use/.test(e.code||""))throw e}}
+    if(!uid)throw {message:"Não foi possível criar o acesso. Fale com a administração."};
+    const nome=$("nome").value.trim();
+    await lote([
+      {path:`usuarios/${uid}`,data:{loc:cv.loc,papel:cv.papel,nome,usuario:us,terapeutaId:cv.terapeutaId||"",v,convite:token,criadoEm:Date.now()}},
+      {path:`acessos/${chave}`,data:{loc:cv.loc,v}},
+      {path:`convites/${token}`,data:{usado:true,usadoPor:uid,usadoEm:Date.now()},merge:true},
+    ]);
+    try{localStorage.setItem("painelEmailLocal",cv.adminEmail||"")}catch{}
+    $("passo2").hidden=true;$("passo3").hidden=false;
+    $("pronto").textContent=`${nome}, seu acesso foi criado. Da próxima vez, entre com o usuário “${us}” e a sua senha.`;
+    $("abrir").onclick=()=>location.href=destino(cv.papel);
+    cartaoInstalar($("instalar"));
+  }catch(e){erro(msgErro(e));$("ok2").disabled=false}
+};
+</script></body></html>

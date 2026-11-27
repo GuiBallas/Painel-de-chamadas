@@ -32,3 +32,6 @@ a.voltar{color:var(--mut);font-size:.9rem}
 .tvi{position:absolute;display:flex;align-items:center;line-height:1.1;overflow:hidden;box-sizing:border-box;word-break:break-word}
 .tvi.pisca{animation:tvp 1s ease-in-out 4}
 @keyframes tvp{50%{transform:scale(1.04)}}
+.copia{display:flex;border:1px solid var(--bd);border-radius:10px;overflow:hidden;background:var(--bg)}
+.copia input{border:0;border-radius:0;flex:1;min-width:0;background:transparent;font-size:.9rem}
+.copia button{border-radius:0;border-left:1px solid var(--bd);background:var(--card);color:var(--pri);flex:0 0 auto}
