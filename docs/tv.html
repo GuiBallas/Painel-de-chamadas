@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="manifest" href="manifest.json"><meta name="theme-color" content="#1f7ae0"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><title>TV - Chamadas</title>
-<link rel="stylesheet" href="style.css">
+<link rel="manifest" href="manifest.json?v=20261127164827"><meta name="theme-color" content="#1f7ae0"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><title>TV - Chamadas</title>
+<link rel="stylesheet" href="style.css?v=20261127164827">
 <style>
 [hidden]{display:none!important}
 *{box-sizing:border-box}
@@ -30,12 +30,12 @@ body{margin:0;height:100vh;font-family:system-ui,Segoe UI,Roboto,sans-serif;back
 <div id="tela"><div id="board" class="tvboard"></div></div>
 <button id="trocar">trocar local</button>
 <script type="module">
-import {ouvir,obter,ouvirDoc,inicioDoDia} from "./store.js";
-import {PADRAO,copiar,ajustar,desenharTudo,atualizarDados} from "./tvlayout.js";
-import {parseYT,carregarYT,opcoesPlayer} from "./yt.js";
-import {escurecer,hexOk} from "./cor.js";
-import {padraoDoLocal} from "./tvlayout.js";
-import {limparCodigo,formatarCodigo,LIVRE,garantirLocalLivre} from "./sessao.js";
+import {ouvir,obter,ouvirDoc,inicioDoDia} from "./store.js?v=20261127164827";
+import {PADRAO,copiar,ajustar,desenharTudo,atualizarDados} from "./tvlayout.js?v=20261127164827";
+import {parseYT,carregarYT,opcoesPlayer} from "./yt.js?v=20261127164827";
+import {escurecer,hexOk} from "./cor.js?v=20261127164827";
+import {padraoDoLocal} from "./tvlayout.js?v=20261127164827";
+import {limparCodigo,formatarCodigo,LIVRE,garantirLocalLivre} from "./sessao.js?v=20261127164827";
 const $=id=>document.getElementById(id);
 // ---- quadro da TV (layout definido pela administração) ----
 let layout=copiar(PADRAO);
@@ -47,7 +47,11 @@ let player=null,videoEl=null,videoCfg=null,chamadaAtiva=false,idAtual=null,timer
 function montarVideo(){
   player=null;const it=layout.itens.find(i=>i.tipo==="video");
   videoEl=it?board.querySelector(`[data-id="${it.id}"]`):null;
-  if(!videoEl||!videoCfg)return;
+  if(!videoCfg)return;
+  if(!videoEl){ // sem quadro de vídeo no layout: o vídeo ocupa a tela inteira enquanto ninguém é chamado
+    videoEl=document.createElement("div");videoEl.className="tvi";videoEl.dataset.virtual="1";
+    videoEl.style.cssText="left:0;top:0;width:100%;height:100%;background:#000;z-index:3";board.append(videoEl);
+  }
   const alvo=document.createElement("div");videoEl.append(alvo);
   if(chamadaAtiva)videoEl.style.visibility="hidden";
   carregarYT().then(()=>{
@@ -59,7 +63,7 @@ function pausarVideo(){if(videoEl)videoEl.style.visibility="hidden";try{player&&
 function retomarVideo(){if(videoEl)videoEl.style.visibility="visible";try{if(player){if(somOk)player.unMute();player.playVideo()}}catch{}}
 function fimChamada(){chamadaAtiva=false;idAtual=null;dados.nome="";dados.mensagem="";refrescar();retomarVideo()}
 function refrescar(){atualizarDados(board,layout,dados)}
-addEventListener("resize",()=>ajustar(board,innerWidth,innerHeight));
+addEventListener("resize",()=>ajustar(board,innerWidth,innerHeight,layout));
 const agora=()=>new Date().toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"});
 setInterval(()=>{dados.hora=agora();refrescar()},1000);
 dados.hora=agora();desenhar();
@@ -105,7 +109,7 @@ function iniciarPainel(cod,local){
   ouvirDoc(`locais/${cod}/painel/video`,v=>{
     const cfg=v&&v.ligado?parseYT(v.url):null;
     if(JSON.stringify(cfg)===JSON.stringify(videoCfg))return;
-    videoCfg=cfg;if(videoEl)videoEl.innerHTML="";montarVideo();
+    videoCfg=cfg;if(videoEl){if(videoEl.dataset.virtual)videoEl.remove();else videoEl.innerHTML=""}videoEl=null;montarVideo();
   });
   ouvir(`locais/${cod}/chamadas`,tratar,["chegouEm",">=",inicioDoDia()],e=>console.error(e));
 }

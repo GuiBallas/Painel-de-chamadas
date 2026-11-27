@@ -1,8 +1,8 @@
 // Ajudantes de sessão: exige login, descobre o local do usuário, monta o topo.
-import { onUser, obter, sair, trocarSenha, definir } from "./store.js";
-import { ACESSO_LIVRE } from "./config.js";
-import { parseYT } from "./yt.js";
-import { aplicarCor } from "./cor.js";
+import { onUser, obter, sair, trocarSenha, definir } from "./store.js?v=20261127164827";
+import { ACESSO_LIVRE } from "./config.js?v=20261127164827";
+import { parseYT } from "./yt.js?v=20261127164827";
+import { aplicarCor } from "./cor.js?v=20261127164827";
 
 export const destino = (papel) => (papel === "terapeuta" ? "terapeuta.html" : papel === "admin" ? "admin.html" : "recepcao.html");
 export const hhmm = (ts) => new Date(ts).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
@@ -48,12 +48,15 @@ export function msgErro(e) {
 const primeiroUsuario = () => new Promise((res) => { let ok = false; onUser((u) => { if (!ok) { ok = true; res(u); } }); });
 const parar = () => new Promise(() => {});
 
+// Versão do site (vem do carimbo ?v= nos imports; ajuda a saber se o navegador pegou a versão nova)
+export const VERSAO = new URL(import.meta.url).searchParams.get("v") || "dev";
+
 // Se algo falhar sem querer, mostra um aviso na tela (em vez de a página ficar "morta" em silêncio).
 function mostrarFalha(e) {
   const msg = (e && (e.message || e.code)) || String(e);
   let b = document.getElementById("falha");
   if (!b) { b = document.createElement("div"); b.id = "falha"; b.style.cssText = "position:fixed;left:0;right:0;bottom:0;z-index:99;background:#8a1c1c;color:#fff;padding:12px 16px;font:14px system-ui"; document.body.append(b); }
-  b.textContent = "Algo deu errado: " + msg + (/permission|permiss/i.test(msg) ? " — confira se as regras do Firestore foram publicadas (arquivo firestore.rules)." : "");
+  b.textContent = "Algo deu errado (versão " + VERSAO + "): " + msg + (/permission|permiss/i.test(msg) ? " — confira se as regras do Firestore foram publicadas (arquivo firestore.rules)." : "");
 }
 addEventListener("unhandledrejection", (ev) => mostrarFalha(ev.reason));
 addEventListener("error", (ev) => mostrarFalha(ev.error || ev.message));
@@ -139,7 +142,7 @@ export async function cartaoVideo(onde, B) {
   try { const v = await obter(`${B}/painel/video`); if (v) { u.value = v.url || ""; if (v.ligado && v.url) msg("Vídeo ligado.", true); } } catch {}
   d.querySelector(".ap").onclick = async () => {
     if (!parseYT(u.value)) return msg("Não reconheci esse link do YouTube.");
-    try { await definir(`${B}/painel/video`, { url: u.value.trim(), ligado: true }); msg("Pronto: o vídeo vai tocar na TV.", true); } catch (e) { msg(msgErro(e)); }
+    try { await definir(`${B}/painel/video`, { url: u.value.trim(), ligado: true }); msg("Pronto: o vídeo aparece na TV em poucos segundos, sempre que ninguém estiver sendo chamado.", true); } catch (e) { msg(msgErro(e)); }
   };
   d.querySelector(".pa").onclick = async () => {
     try { await definir(`${B}/painel/video`, { url: u.value.trim(), ligado: false }); msg("Vídeo parado.", true); } catch (e) { msg(msgErro(e)); }

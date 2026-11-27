@@ -1,7 +1,7 @@
 // Camada de dados + login.
 //  • Firebase (produção): Authentication (e-mail/senha) + Firestore.
 //  • Modo teste local (sem projectId): tudo no navegador, só para experimentar.
-import { FIREBASE } from "./config.js";
+import { FIREBASE } from "./config.js?v=20261127164827";
 
 export const MODO = FIREBASE && FIREBASE.projectId ? "firebase" : "local";
 let impl;

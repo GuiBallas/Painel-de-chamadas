@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="manifest" href="manifest.json"><meta name="theme-color" content="#1f7ae0"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><title>Configurar a TV</title><link rel="stylesheet" href="style.css">
+<link rel="manifest" href="manifest.json?v=20261127164827"><meta name="theme-color" content="#1f7ae0"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><title>Configurar a TV</title><link rel="stylesheet" href="style.css?v=20261127164827">
 <style>
 main.larga{max-width:1100px}
 #moldura{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:10px;margin-bottom:16px}
@@ -34,7 +34,7 @@ input[type=range]{padding:0}
     <div class="grade">
       <div id="gTexto"><label>Texto</label><input id="pTexto"></div>
       <div id="gVazio"><label>Texto quando não há chamada</label><input id="pVazio"></div>
-      <div><label>Tamanho da letra</label><input id="pTam" type="range" min="1" max="30" step="0.5"></div>
+      <div><label>Tamanho da letra</label><input id="pTam" type="range" min="1" max="60" step="0.5"></div>
       <div><label id="lCor">Cor</label><input id="pCor" type="color"></div>
       <div id="gAlinha"><label>Alinhamento</label><select id="pAlinha"><option value="left">Esquerda</option><option value="center">Centro</option><option value="right">Direita</option></select></div>
       <div id="gNegrito"><label>Negrito</label><select id="pNegrito"><option value="0">Normal</option><option value="1">Negrito</option></select></div>
@@ -47,13 +47,13 @@ input[type=range]{padding:0}
   <div class="card">
     <div id="msg"></div>
     <div class="row"><button class="ok" id="salvar">💾 Salvar layout da TV</button><button class="ghost" id="padrao">Restaurar padrão</button></div>
-    <p style="margin:10px 0 0;color:var(--mut);font-size:.85rem">A TV atualiza sozinha em poucos segundos depois de salvar.</p>
+    <p style="margin:10px 0 0;color:var(--mut);font-size:.85rem" id="autoStatus">As mudanças são salvas sozinhas e a TV atualiza em poucos segundos.</p>
   </div>
 </main>
 <script type="module">
-import {atualizar} from "./store.js";
-import {exigir,topo,msgErro,cartaoVideo} from "./sessao.js";
-import {TIPOS,NOVO,PADRAO,padraoDoLocal,copiar,novoId,aplicar,preencher,ajustar,desenharTudo} from "./tvlayout.js";
+import {atualizar} from "./store.js?v=20261127164827";
+import {exigir,topo,msgErro,cartaoVideo} from "./sessao.js?v=20261127164827";
+import {TIPOS,NOVO,PADRAO,padraoDoLocal,copiar,novoId,aplicar,preencher,ajustar,desenharTudo} from "./tvlayout.js?v=20261127164827";
 const $=id=>document.getElementById(id);
 const perfil=await exigir(["admin"]);
 topo(perfil,"Configurar a TV");
@@ -70,7 +70,7 @@ const dadosBase=()=>$("previa").value==="com"
 const item=id=>L.itens.find(i=>i.id===id);
 const el=id=>board.querySelector(`[data-id="${id}"]`);
 
-function tamanho(){ajustar(board,$("moldura").clientWidth-20,100000)}
+function tamanho(){ajustar(board,$("moldura").clientWidth-20,100000,L)}
 function desenhar(){tamanho();desenharTudo(board,L,dados());marcar()}
 function marcar(){
   board.querySelectorAll(".sel").forEach(e=>e.classList.remove("sel"));
@@ -108,7 +108,7 @@ board.addEventListener("pointerdown",ev=>{
   const e=ev.target.closest(".tvi");
   if(!e){sel=null;marcar();return}
   const it=item(e.dataset.id);const mudouSel=sel!==it.id;sel=it.id;if(mudouSel)marcar();
-  start={x:ev.clientX,y:ev.clientY,ix:it.x,iy:it.y,iw:it.w,ih:it.h,redim:!!ev.target.closest(".alca"),r:board.getBoundingClientRect()};
+  start={x:ev.clientX,y:ev.clientY,ix:it.x,iy:it.y,iw:it.w,ih:it.h,itam:it.tam,redim:!!ev.target.closest(".alca"),r:board.getBoundingClientRect()};
   board.setPointerCapture(ev.pointerId);ev.preventDefault();
 });
 const arred=v=>Math.round(v*2)/2;
@@ -129,6 +129,8 @@ board.addEventListener("pointermove",ev=>{
     let nw=Math.max(3,start.iw+dx),nh=Math.max(3,start.ih+dy);
     if(!livre){const ax=ima([it.x+nw],xs,limX);if(ax){nw+=ax.d;gx.push(ax.c)}const ay=ima([it.y+nh],ys,limY);if(ay){nh+=ay.d;gy.push(ay.c)}}
     it.w=Math.round(Math.min(100-it.x,nw)*100)/100;it.h=Math.round(Math.min(100-it.y,nh)*100)/100;
+    // a letra cresce/diminui junto com o quadro (proporcional à altura)
+    if(!["caixa","video"].includes(it.tipo)){it.tam=Math.max(1,Math.min(60,Math.round(start.itam*(it.h/start.ih)*10)/10));$("pTam").value=it.tam}
   }else{
     let nx=start.ix+dx,ny=start.iy+dy;
     if(!livre){const ax=ima([nx,nx+it.w/2,nx+it.w],xs,limX);if(ax){nx+=ax.d;gx.push(ax.c)}const ay=ima([ny,ny+it.h/2,ny+it.h],ys,limY);if(ay){ny+=ay.d;gy.push(ay.c)}}
@@ -165,11 +167,19 @@ await cartaoVideo($("cartaoVideo"),B);
 
 // --- salvar / restaurar ---
 $("salvar").onclick=async()=>{
-  try{await atualizar(`locais/${loc}`,{tvLayout:L});
+  try{await atualizar(`locais/${loc}`,{tvLayout:L});salvoJSON=JSON.stringify(L);
     $("msg").innerHTML='<div class="ok-msg">Layout salvo. A TV atualiza sozinha.</div>'}
   catch(e){$("msg").innerHTML='<div class="erro"></div>';$("msg").firstChild.textContent=msgErro(e)}
 };
 $("padrao").onclick=()=>{if(!confirm("Voltar ao layout padrão? Você ainda precisa clicar em Salvar."))return;L=copiar(padraoDoLocal(perfil.local));sel=null;$("fundo").value=L.fundo;$("tempo").value=L.tempo;desenhar()};
 addEventListener("resize",()=>{tamanho()});
+// salvar automático: a cada 1,5 s, se algo mudou e não está arrastando
+let salvoJSON=JSON.stringify(L);
+setInterval(async()=>{
+  if(start)return;const j=JSON.stringify(L);if(j===salvoJSON)return;
+  try{await atualizar(`locais/${loc}`,{tvLayout:JSON.parse(j)});salvoJSON=j;
+    $("autoStatus").textContent="✓ Salvo automaticamente às "+new Date().toLocaleTimeString("pt-BR")+". A TV atualiza em poucos segundos."}
+  catch(e){$("autoStatus").textContent="Não consegui salvar: "+msgErro(e)}
+},1500);
 desenhar();
 </script></body></html>

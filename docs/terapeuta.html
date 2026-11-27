@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="manifest" href="manifest.json"><meta name="theme-color" content="#1f7ae0"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><title>Terapeuta</title><link rel="stylesheet" href="style.css"></head>
+<link rel="manifest" href="manifest.json?v=20261127164827"><meta name="theme-color" content="#1f7ae0"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><title>Terapeuta</title><link rel="stylesheet" href="style.css?v=20261127164827"></head>
 <body>
 <header id="topo"></header>
 <main>
@@ -21,9 +21,9 @@
   <div id="extras"></div>
 </main>
 <script type="module">
-import {ouvir,obter,listar,atualizar,MODO,inicioDoDia} from "./store.js";
-import {exigir,topo,cartaoSenha,porHorario,infoCrianca,LIVRE} from "./sessao.js";
-import {cartaoInstalar} from "./pwa.js";
+import {ouvir,obter,listar,atualizar,MODO,inicioDoDia} from "./store.js?v=20261127164827";
+import {exigir,topo,cartaoSenha,porHorario,infoCrianca,LIVRE} from "./sessao.js?v=20261127164827";
+import {cartaoInstalar} from "./pwa.js?v=20261127164827";
 const $=id=>document.getElementById(id);
 const perfil=await exigir(["terapeuta"]);
 topo(perfil,"Terapeuta");

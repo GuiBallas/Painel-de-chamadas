@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Aceitar convite</title><link rel="stylesheet" href="style.css"></head>
+<title>Aceitar convite</title><link rel="stylesheet" href="style.css?v=20261127164827"></head>
 <body>
 <header><h1>Convite</h1></header>
 <main>
@@ -26,10 +26,10 @@
   </div>
 </main>
 <script type="module">
-import "./cor.js";
-import {obter,criarConta,lote} from "./store.js";
-import {destino,msgErro,slug,chaveAcesso,emailEquipe} from "./sessao.js";
-import {cartaoInstalar} from "./pwa.js";
+import "./cor.js?v=20261127164827";
+import {obter,criarConta,lote} from "./store.js?v=20261127164827";
+import {destino,msgErro,slug,chaveAcesso,emailEquipe} from "./sessao.js?v=20261127164827";
+import {cartaoInstalar} from "./pwa.js?v=20261127164827";
 const $=id=>document.getElementById(id);
 const token=new URLSearchParams(location.search).get("c")||"";
 let cv=null,local=null;

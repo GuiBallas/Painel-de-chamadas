@@ -33,7 +33,7 @@ export const PADRAO = {
   ],
 };
 // Layout inicial do local: fundo escuro na cor escolhida pela administração (se houver)
-import { escurecer, hexOk } from "./cor.js";
+import { escurecer, hexOk } from "./cor.js?v=20261127164827";
 export const padraoDoLocal = (local) => { const p = JSON.parse(JSON.stringify(PADRAO)); if (local && hexOk(local.cor)) p.fundo = escurecer(local.cor); return p; };
 export const copiar = (o) => JSON.parse(JSON.stringify(o));
 export const novoId = () => "i" + Math.random().toString(36).slice(2, 8);
@@ -50,6 +50,18 @@ export function aplicar(e, it) {
   if (it.tipo === "caixa") { s.background = it.cor || "#1b3a5c"; s.borderRadius = "calc(var(--u, 1px) * 1.5)"; }
   else if (it.tipo === "video") { s.background = "#000"; s.borderRadius = "calc(var(--u, 1px) * 1)"; }
   else s.background = "transparent";
+  encaixar(e, it);
+}
+// Faz o texto caber no quadro: se passar da caixa, a letra diminui até caber.
+export function encaixar(e, it) {
+  if (it.tipo === "caixa" || it.tipo === "video" || !e.isConnected) return;
+  let f = 1;
+  e.style.overflowWrap = "normal";
+  e.style.fontSize = `calc(var(--u, 1px) * ${it.tam})`;
+  for (let i = 0; i < 16 && (e.scrollHeight > e.clientHeight + 1 || e.scrollWidth > e.clientWidth + 1); i++) {
+    f *= 0.88; e.style.fontSize = `calc(var(--u, 1px) * ${it.tam * f})`;
+  }
+  if (e.scrollWidth > e.clientWidth + 1) e.style.overflowWrap = "anywhere";
 }
 export function preencher(e, it, d) {
   let t = "";
@@ -65,20 +77,21 @@ export function preencher(e, it, d) {
       break;
     case "ultimas": t = d.ultimas && d.ultimas.length ? "Últimas: " + d.ultimas.join("  ·  ") : ""; break;
   }
-  e.textContent = t;
+  if (e.textContent !== t) { e.textContent = t; encaixar(e, it); }
 }
 export function criarElemento(it) { const e = document.createElement("div"); e.className = "tvi"; e.dataset.id = it.id; aplicar(e, it); return e; }
 
 // Ajusta o quadro 16:9 ao espaço disponível e define a unidade de fonte (1% da altura).
-export function ajustar(board, largMax, altMax) {
+export function ajustar(board, largMax, altMax, layout) {
   const w = Math.min(largMax, altMax * 16 / 9), h = w * 9 / 16;
   board.style.width = w + "px"; board.style.height = h + "px";
   board.style.setProperty("--u", h / 100 + "px");
+  if (layout) layout.itens.forEach((it) => { const e = board.querySelector(`[data-id="${it.id}"]`); if (e) encaixar(e, it); });
 }
 export function desenharTudo(board, layout, d) {
   board.style.background = layout.fundo || "#0b2239";
   board.innerHTML = "";
-  layout.itens.forEach((it) => { if (!TIPOS[it.tipo]) return; const e = criarElemento(it); preencher(e, it, d); board.append(e); });
+  layout.itens.forEach((it) => { if (!TIPOS[it.tipo]) return; const e = criarElemento(it); board.append(e); preencher(e, it, d); encaixar(e, it); });
 }
 export function atualizarDados(board, layout, d) {
   layout.itens.forEach((it) => { const e = board.querySelector(`[data-id="${it.id}"]`); if (e) preencher(e, it, d); });

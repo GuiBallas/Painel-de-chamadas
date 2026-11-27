@@ -29,7 +29,7 @@ header small{display:block;color:var(--mut);font-weight:400}
 .ok-msg{padding:10px 12px;border-radius:10px;background:#dff5e8;color:#145a35;font-size:.9rem;margin:10px 0}
 a.voltar{color:var(--mut);font-size:.9rem}
 .tvboard{position:relative;margin:0 auto;overflow:hidden;font-family:system-ui,Segoe UI,Roboto,sans-serif}
-.tvi{position:absolute;display:flex;align-items:center;line-height:1.1;overflow:hidden;box-sizing:border-box;word-break:break-word}
+.tvi{position:absolute;display:flex;align-items:center;line-height:1.1;overflow:hidden;box-sizing:border-box;word-break:normal;white-space:normal}
 .tvi.pisca{animation:tvp 1s ease-in-out 4}
 @keyframes tvp{50%{transform:scale(1.04)}}
 .copia{display:flex;border:1px solid var(--bd);border-radius:10px;overflow:hidden;background:var(--bg)}
