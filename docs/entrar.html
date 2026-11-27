@@ -47,7 +47,9 @@ async function loginAdmin(){
   try{seguir("fAdmin",await entrar($("email").value.trim(),$("senhaA").value))}catch(e){msg("fAdmin",msgErro(e))}
 }
 document.querySelector("#fEquipe .go").onclick=loginEquipe;document.querySelector("#fAdmin .go").onclick=loginAdmin;
-$("senha").onkeydown=e=>e.key==="Enter"&&loginEquipe();$("senhaA").onkeydown=e=>e.key==="Enter"&&loginAdmin();
+// Enter envia o formulário. Atenção: nunca devolver "false" aqui, senão o navegador bloqueia a digitação.
+$("senha").addEventListener("keydown",ev=>{if(ev.key==="Enter")loginEquipe()});
+$("senhaA").addEventListener("keydown",ev=>{if(ev.key==="Enter")loginAdmin()});
 $("esqueci").onclick=async()=>{const e=$("email").value.trim();if(!e){msg("fAdmin","Digite o e-mail acima primeiro.");return}
   try{await recuperarSenha(e);msg("fAdmin","Se o e-mail estiver cadastrado, enviamos um link para criar nova senha.",true)}catch(x){msg("fAdmin",msgErro(x))}};
 </script></body></html>

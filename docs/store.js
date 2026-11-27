@@ -35,6 +35,7 @@ async function firebaseImpl() {
     recuperarSenha: (e) => A.sendPasswordResetEmail(auth, e),
     trocarSenha: (n) => A.updatePassword(auth.currentUser, n),
     ouvir: (p, cb, f, erro) => F.onSnapshot(consulta(p, f), (s) => cb(lista(s)), (e) => (erro ? erro(e) : console.error(e))),
+    ouvirDoc: (p, cb, erro) => F.onSnapshot(ref(p), (s) => cb(s.exists() ? { id: s.id, ...s.data() } : null), (e) => (erro ? erro(e) : console.error(e))),
     listar: async (p, f) => lista(await F.getDocs(consulta(p, f))),
     obter: async (p) => { const s = await F.getDoc(ref(p)); return s.exists() ? { id: s.id, ...s.data() } : null; },
     criar: async (p, d) => (await F.addDoc(col(p), d)).id,
@@ -54,7 +55,8 @@ function localImpl() {
   const filhos = (db, p) => Object.entries(db).filter(([k]) => k.startsWith(p + "/") && !k.slice(p.length + 1).includes("/")).map(([k, v]) => ({ id: k.slice(p.length + 1), ...v }));
   const passa = (d, f) => !f || (f[1] === "==" ? d[f[0]] === f[2] : d[f[0]] >= f[2]);
   const dados = (p, f) => filhos(J(KEY), p).filter((d) => passa(d, f));
-  const emitir = () => subs.forEach((s) => s.cb(dados(s.p, s.f)));
+  const um = (p) => { const d = J(KEY)[p]; return d ? { id: p.split("/").pop(), ...d } : null; };
+  const emitir = () => subs.forEach((s) => s.cb(s.doc ? um(s.p) : dados(s.p, s.f)));
   const emitirAuth = () => { const u = J(SK).u || null; authSubs.forEach((cb) => cb(u)); };
   const gravar = (db) => { localStorage.setItem(KEY, JSON.stringify(db)); emitir(); bc && bc.postMessage(1); };
   bc && (bc.onmessage = emitir);
@@ -69,6 +71,7 @@ function localImpl() {
     async recuperarSenha() {},
     async trocarSenha(n) { const us = J(UK), e = (J(SK).u || {}).email; if (!us[e.toLowerCase()]) throw erro("auth/requires-recent-login"); if (n.length < 6) throw erro("auth/weak-password"); us[e.toLowerCase()].senha = n; localStorage.setItem(UK, JSON.stringify(us)); },
     ouvir(p, cb, f) { const s = { p, f, cb }; subs.push(s); setTimeout(() => cb(dados(p, f)), 0); return () => subs.splice(subs.indexOf(s), 1); },
+    ouvirDoc(p, cb) { const s = { p, doc: true, cb }; subs.push(s); setTimeout(() => cb(um(p)), 0); return () => subs.splice(subs.indexOf(s), 1); },
     async listar(p, f) { return dados(p, f); },
     async obter(p) { const d = J(KEY)[p]; return d ? { id: p.split("/").pop(), ...d } : null; },
     async criar(p, d) { const db = J(KEY), i = id(); db[p + "/" + i] = d; gravar(db); return i; },
@@ -82,7 +85,7 @@ function localImpl() {
 const U = (f) => async (...a) => (await iniciar())[f](...a);
 export const onUser = U("onUser"), entrar = U("entrar"), sair = U("sair"), criarConta = U("criarConta"),
   criarContaEquipe = U("criarContaEquipe"), recuperarSenha = U("recuperarSenha"), trocarSenha = U("trocarSenha"), ouvir = U("ouvir"),
-  listar = U("listar"), obter = U("obter"), criar = U("criar"), definir = U("definir"),
+  listar = U("listar"), ouvirDoc = U("ouvirDoc"), obter = U("obter"), criar = U("criar"), definir = U("definir"),
   atualizar = U("atualizar"), apagar = U("apagar"), lote = U("lote");
 
 export const inicioDoDia = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime(); };

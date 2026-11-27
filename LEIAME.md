@@ -9,6 +9,7 @@ A página inicial tem 3 caminhos: **Entrar em uma sala** (TV, só o código), **
 - **📺 Painel (TV)**: digita só o código do local. Mostra e fala as chamadas.
 - **🧾 Recepção** e **🩺 Terapeuta**: entram com **nome do local + usuário + senha** (sem e-mail).
 - **⚙️ Administração** (botão no topo da Recepção, só para o administrador): código do local, criar/remover acessos da equipe, **redefinir senha** de qualquer pessoa e baixar backup.
+- **📺 Configurar a TV** (na Administração): um quadro 16:9 onde a dona arrasta, redimensiona e colore cada elemento (nome chamado, mensagem, caixas, textos, relógio, nome do local, últimas chamadas). A TV atualiza sozinha.
 - **Administrador**: quem cria o local. Entra com **e-mail + senha** (o e-mail serve para recuperar a senha por link).
 
 ## Configuração única (Firebase, plano gratuito Spark)

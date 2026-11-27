@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Configurar a TV</title><link rel="stylesheet" href="style.css">
+<style>
+main.larga{max-width:1100px}
+#moldura{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:10px;margin-bottom:16px}
+#board{touch-action:none;user-select:none;-webkit-user-select:none;box-shadow:0 0 0 1px var(--bd)}
+#board .tvi{cursor:move;outline:1px dashed #ffffff40}
+#board .tvi.sel{outline:2px solid #ffd666;z-index:5}
+#board .alca{position:absolute;right:0;bottom:0;width:18px;height:18px;background:#ffd666;cursor:nwse-resize;border-radius:4px 0 0 0}
+.barra{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+.barra button{padding:8px 12px;font-size:.9rem}
+.grade{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}
+input[type=color]{padding:2px;height:44px}
+input[type=range]{padding:0}
+</style></head>
+<body>
+<header id="topo"></header>
+<main class="larga">
+  <p><a class="voltar" href="admin.html">← Voltar para a administração</a></p>
+  <div class="card">
+    <h2>Configurar a TV</h2>
+    <p style="margin:0 0 10px;color:var(--mut)">O quadro abaixo é a tela da TV. <b>Adicione</b> elementos, <b>arraste</b> para onde quiser e <b>puxe o canto amarelo</b> para mudar o tamanho. Clique em um elemento para ajustar cor, tamanho de letra e texto.</p>
+    <div class="barra" id="adicionar"></div>
+    <div class="grade">
+      <div><label>Cor do fundo</label><input type="color" id="fundo"></div>
+      <div><label>Pré-visualizar</label><select id="previa"><option value="com">Com uma chamada (exemplo)</option><option value="sem">Sem chamada</option></select></div>
+    </div>
+  </div>
+  <div id="moldura"><div id="board" class="tvboard"></div></div>
+  <div class="card" id="props" hidden>
+    <h2 id="propsTitulo">Elemento</h2>
+    <div class="grade">
+      <div id="gTexto"><label>Texto</label><input id="pTexto"></div>
+      <div id="gVazio"><label>Texto quando não há chamada</label><input id="pVazio"></div>
+      <div><label>Tamanho da letra</label><input id="pTam" type="range" min="1" max="30" step="0.5"></div>
+      <div><label id="lCor">Cor</label><input id="pCor" type="color"></div>
+      <div id="gAlinha"><label>Alinhamento</label><select id="pAlinha"><option value="left">Esquerda</option><option value="center">Centro</option><option value="right">Direita</option></select></div>
+      <div id="gNegrito"><label>Negrito</label><select id="pNegrito"><option value="0">Normal</option><option value="1">Negrito</option></select></div>
+    </div>
+    <div class="row" style="margin-top:12px"><button class="ghost" id="frente">Trazer para frente</button><button class="ghost" id="tras">Enviar para trás</button><button class="bad" id="remover">Remover</button></div>
+  </div>
+  <div class="card">
+    <div id="msg"></div>
+    <div class="row"><button class="ok" id="salvar">💾 Salvar layout da TV</button><button class="ghost" id="padrao">Restaurar padrão</button></div>
+    <p style="margin:10px 0 0;color:var(--mut);font-size:.85rem">A TV atualiza sozinha em poucos segundos depois de salvar.</p>
+  </div>
+</main>
+<script type="module">
+import {atualizar} from "./store.js";
+import {exigir,topo,msgErro} from "./sessao.js";
+import {TIPOS,NOVO,PADRAO,copiar,novoId,aplicar,preencher,ajustar,desenharTudo} from "./tvlayout.js";
+const $=id=>document.getElementById(id);
+const perfil=await exigir(["admin"]);
+topo(perfil,"Configurar a TV");
+const loc=perfil.loc;
+let L=copiar(perfil.local.tvLayout||PADRAO),sel=null,start=null;
+const board=$("board");
+const hora=()=>new Date().toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"});
+const dados=()=>$("previa").value==="com"
+  ?{nome:"Maria",mensagem:"Dirija-se à recepção",ultimas:["João","Ana","Pedro"],hora:hora(),local:perfil.local.nome}
+  :{nome:"",mensagem:"",ultimas:[],hora:hora(),local:perfil.local.nome};
+const item=id=>L.itens.find(i=>i.id===id);
+const el=id=>board.querySelector(`[data-id="${id}"]`);
+
+function tamanho(){ajustar(board,$("moldura").clientWidth-20,100000)}
+function desenhar(){tamanho();desenharTudo(board,L,dados());marcar()}
+function marcar(){
+  board.querySelectorAll(".sel").forEach(e=>e.classList.remove("sel"));
+  board.querySelectorAll(".alca").forEach(e=>e.remove());
+  if(sel&&el(sel)){const e=el(sel);e.classList.add("sel");const a=document.createElement("div");a.className="alca";e.append(a)}
+  painel();
+}
+function painel(){
+  const it=sel&&item(sel);$("props").hidden=!it;if(!it)return;
+  $("propsTitulo").textContent=TIPOS[it.tipo];
+  $("gTexto").hidden=it.tipo!=="texto";$("gVazio").hidden=it.tipo!=="nome";
+  $("gAlinha").hidden=$("gNegrito").hidden=it.tipo==="caixa";
+  $("lCor").textContent=it.tipo==="caixa"?"Cor da caixa":"Cor da letra";
+  $("pTexto").value=it.texto||"";$("pVazio").value=it.vazio||"";$("pTam").value=it.tam;$("pCor").value=it.cor||"#ffffff";
+  $("pAlinha").value=it.alinha||"center";$("pNegrito").value=it.negrito?"1":"0";
+  $("pTam").parentElement.hidden=it.tipo==="caixa";
+}
+function atualiza(it,refazTexto){aplicar(el(it.id),it);if(refazTexto){preencher(el(it.id),it,dados());marcar()}}
+
+// --- adicionar ---
+Object.entries(TIPOS).forEach(([tipo,nome])=>{
+  const b=document.createElement("button");b.textContent="+ "+nome;
+  b.onclick=()=>{const n=NOVO[tipo];const it={id:novoId(),tipo,x:Math.round((100-n.w)/2),y:Math.round((100-n.h)/2),cor:"#ffffff",alinha:"center",...n};L.itens.push(it);sel=it.id;desenhar()};
+  $("adicionar").append(b);
+});
+$("fundo").value=L.fundo||"#0b2239";
+$("fundo").oninput=()=>{L.fundo=$("fundo").value;board.style.background=L.fundo};
+$("previa").onchange=desenhar;
+
+// --- arrastar e redimensionar (mouse e toque) ---
+board.addEventListener("pointerdown",ev=>{
+  const e=ev.target.closest(".tvi");
+  if(!e){sel=null;marcar();return}
+  const it=item(e.dataset.id);const mudouSel=sel!==it.id;sel=it.id;if(mudouSel)marcar();
+  start={x:ev.clientX,y:ev.clientY,ix:it.x,iy:it.y,iw:it.w,ih:it.h,redim:!!ev.target.closest(".alca"),r:board.getBoundingClientRect()};
+  board.setPointerCapture(ev.pointerId);ev.preventDefault();
+});
+const arred=v=>Math.round(v*2)/2;
+board.addEventListener("pointermove",ev=>{
+  if(!start||!sel)return;const it=item(sel);
+  const dx=(ev.clientX-start.x)/start.r.width*100,dy=(ev.clientY-start.y)/start.r.height*100;
+  if(start.redim){it.w=arred(Math.min(100-it.x,Math.max(3,start.iw+dx)));it.h=arred(Math.min(100-it.y,Math.max(3,start.ih+dy)))}
+  else{it.x=arred(Math.min(100-it.w,Math.max(0,start.ix+dx)));it.y=arred(Math.min(100-it.h,Math.max(0,start.iy+dy)))}
+  atualiza(it,false);
+});
+board.addEventListener("pointerup",()=>start=null);
+board.addEventListener("pointercancel",()=>start=null);
+document.addEventListener("keydown",ev=>{
+  if(!sel||/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName))return;
+  const it=item(sel);const p=ev.shiftKey?5:0.5;let m=true;
+  if(ev.key==="ArrowLeft")it.x=Math.max(0,it.x-p);else if(ev.key==="ArrowRight")it.x=Math.min(100-it.w,it.x+p);
+  else if(ev.key==="ArrowUp")it.y=Math.max(0,it.y-p);else if(ev.key==="ArrowDown")it.y=Math.min(100-it.h,it.y+p);
+  else if(ev.key==="Delete"||ev.key==="Backspace"){L.itens=L.itens.filter(i=>i.id!==sel);sel=null;desenhar()}else m=false;
+  if(m){ev.preventDefault();if(sel)atualiza(it,false)}
+});
+
+// --- propriedades ---
+const edit=(campo,conv,refaz)=>ev=>{const it=item(sel);if(!it)return;it[campo]=conv(ev.target.value);atualiza(it,refaz)};
+$("pTexto").oninput=edit("texto",v=>v,true);$("pVazio").oninput=edit("vazio",v=>v,true);
+$("pTam").oninput=edit("tam",Number,false);$("pCor").oninput=edit("cor",v=>v,false);
+$("pAlinha").onchange=edit("alinha",v=>v,false);$("pNegrito").onchange=edit("negrito",v=>v==="1",false);
+$("remover").onclick=()=>{L.itens=L.itens.filter(i=>i.id!==sel);sel=null;desenhar()};
+const mover=d=>{const i=L.itens.findIndex(x=>x.id===sel),j=Math.max(0,Math.min(L.itens.length-1,i+d));if(i<0||i===j)return;const [x]=L.itens.splice(i,1);L.itens.splice(j,0,x);desenhar()};
+$("frente").onclick=()=>mover(1);$("tras").onclick=()=>mover(-1);
+
+// --- salvar / restaurar ---
+$("salvar").onclick=async()=>{
+  try{await atualizar(`locais/${loc}`,{tvLayout:L});$("msg").innerHTML='<div class="ok-msg">Layout salvo. A TV atualiza sozinha.</div>'}
+  catch(e){$("msg").innerHTML='<div class="erro"></div>';$("msg").firstChild.textContent=msgErro(e)}
+};
+$("padrao").onclick=()=>{if(!confirm("Voltar ao layout padrão? Você ainda precisa clicar em Salvar."))return;L=copiar(PADRAO);sel=null;$("fundo").value=L.fundo;desenhar()};
+addEventListener("resize",()=>{tamanho()});
+desenhar();
+</script></body></html>
