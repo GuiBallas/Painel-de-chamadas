@@ -32,6 +32,9 @@ export const PADRAO = {
     { id: "i6", tipo: "ultimas", x: 3, y: 86, w: 94, h: 10, tam: 3.4, cor: "#cbd5e1", alinha: "left" },
   ],
 };
+// Layout inicial do local: fundo escuro na cor escolhida pela administração (se houver)
+import { escurecer, hexOk } from "./cor.js";
+export const padraoDoLocal = (local) => { const p = JSON.parse(JSON.stringify(PADRAO)); if (local && hexOk(local.cor)) p.fundo = escurecer(local.cor); return p; };
 export const copiar = (o) => JSON.parse(JSON.stringify(o));
 export const novoId = () => "i" + Math.random().toString(36).slice(2, 8);
 

@@ -14,6 +14,7 @@ A página inicial tem 3 caminhos: **Entrar em uma sala** (TV, só o código), **
 - **Instalar no celular**: depois de aceitar o convite (e na tela da terapeuta) há o cartão "Instalar no celular": Android (botão, pelo Chrome) e iPhone (Safari → Compartilhar → Adicionar à Tela de Início). É o próprio site instalado como aplicativo, sem loja.
 - **Arte da TV**: elementos com **ímã** (grudam nas bordas e no centro dos outros, com linhas-guia; segure Alt para mover sem ímã), botões de alinhar, cores e tamanhos. Não há envio de imagens, para não consumir o espaço gratuito do banco.
 - **Vídeo do YouTube na TV**: recepção ou administração colam um link (vídeo ou lista). Toca quando ninguém está sendo chamado; some durante a chamada (`Tempo da chamada` no editor, padrão 20 s) e volta depois. Alguns vídeos não permitem ser exibidos em outros sites.
+- **Cor do local** (Administração → Cor do local): pinta botões, títulos e destaques do site para toda a equipe e vira o fundo padrão da TV. O contraste das letras se ajusta sozinho em cores claras.
 - **Administrador**: quem cria o local. Entra com **e-mail + senha** (o e-mail serve para recuperar a senha por link).
 
 ## Configuração única (Firebase, plano gratuito Spark)

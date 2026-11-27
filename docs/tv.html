@@ -33,6 +33,8 @@ body{margin:0;height:100vh;font-family:system-ui,Segoe UI,Roboto,sans-serif;back
 import {ouvir,obter,ouvirDoc,inicioDoDia} from "./store.js";
 import {PADRAO,copiar,ajustar,desenharTudo,atualizarDados} from "./tvlayout.js";
 import {parseYT,carregarYT,opcoesPlayer} from "./yt.js";
+import {escurecer,hexOk} from "./cor.js";
+import {padraoDoLocal} from "./tvlayout.js";
 import {limparCodigo,formatarCodigo} from "./sessao.js";
 const $=id=>document.getElementById(id);
 // ---- quadro da TV (layout definido pela administração) ----
@@ -97,8 +99,8 @@ function aplicarLayout(novo){layout=copiar(novo);desenhar()}
 function iniciarPainel(cod,local){
   if(iniciado)return;iniciado=true;codAtual=cod;
   dados.local=local.nome;$("codigoTela").hidden=true;$("ativar").hidden=false;$("btn").focus();
-  aplicarLayout(local.tvLayout||PADRAO);
-  ouvirDoc(`locais/${cod}`,l=>{if(!l)return;dados.local=l.nome;const novo=l.tvLayout||PADRAO;
+  aplicarLayout(local.tvLayout||padraoDoLocal(local));
+  ouvirDoc(`locais/${cod}`,l=>{if(!l)return;dados.local=l.nome;const novo=l.tvLayout||padraoDoLocal(l);
     if(JSON.stringify(novo)!==JSON.stringify(layout))aplicarLayout(novo);else refrescar()});
   ouvirDoc(`locais/${cod}/painel/video`,v=>{
     const cfg=v&&v.ligado?parseYT(v.url):null;

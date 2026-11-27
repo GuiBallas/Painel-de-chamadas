@@ -53,12 +53,12 @@ input[type=range]{padding:0}
 <script type="module">
 import {atualizar} from "./store.js";
 import {exigir,topo,msgErro,cartaoVideo} from "./sessao.js";
-import {TIPOS,NOVO,PADRAO,copiar,novoId,aplicar,preencher,ajustar,desenharTudo} from "./tvlayout.js";
+import {TIPOS,NOVO,PADRAO,padraoDoLocal,copiar,novoId,aplicar,preencher,ajustar,desenharTudo} from "./tvlayout.js";
 const $=id=>document.getElementById(id);
 const perfil=await exigir(["admin"]);
 topo(perfil,"Configurar a TV");
 const loc=perfil.loc,B=`locais/${loc}`;
-let L=copiar(perfil.local.tvLayout||PADRAO),sel=null,start=null;
+let L=copiar(perfil.local.tvLayout||padraoDoLocal(perfil.local)),sel=null,start=null;
 if(L.tempo==null)L.tempo=PADRAO.tempo;
 L.itens=L.itens.filter(i=>TIPOS[i.tipo]);
 const board=$("board");
@@ -169,7 +169,7 @@ $("salvar").onclick=async()=>{
     $("msg").innerHTML='<div class="ok-msg">Layout salvo. A TV atualiza sozinha.</div>'}
   catch(e){$("msg").innerHTML='<div class="erro"></div>';$("msg").firstChild.textContent=msgErro(e)}
 };
-$("padrao").onclick=()=>{if(!confirm("Voltar ao layout padrão? Você ainda precisa clicar em Salvar."))return;L=copiar(PADRAO);sel=null;$("fundo").value=L.fundo;$("tempo").value=L.tempo;desenhar()};
+$("padrao").onclick=()=>{if(!confirm("Voltar ao layout padrão? Você ainda precisa clicar em Salvar."))return;L=copiar(padraoDoLocal(perfil.local));sel=null;$("fundo").value=L.fundo;$("tempo").value=L.tempo;desenhar()};
 addEventListener("resize",()=>{tamanho()});
 desenhar();
 </script></body></html>

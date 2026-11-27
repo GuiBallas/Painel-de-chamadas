@@ -1,6 +1,7 @@
 // Ajudantes de sessão: exige login, descobre o local do usuário, monta o topo.
 import { onUser, obter, sair, trocarSenha, definir } from "./store.js";
 import { parseYT } from "./yt.js";
+import { aplicarCor } from "./cor.js";
 
 export const destino = (papel) => (papel === "terapeuta" ? "terapeuta.html" : papel === "admin" ? "admin.html" : "recepcao.html");
 export const hhmm = (ts) => new Date(ts).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
@@ -55,6 +56,7 @@ export async function exigir(papeis) {
   }
   if (!papeis.includes(perfil.papel)) { location.replace(destino(perfil.papel)); return parar(); }
   const local = await obter("locais/" + perfil.loc);
+  aplicarCor(local && local.cor);
   return { ...perfil, uid: u.uid, email: u.email, local: local || { nome: "(local removido)" } };
 }
 
