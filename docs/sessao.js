@@ -1,5 +1,6 @@
 // Ajudantes de sessão: exige login, descobre o local do usuário, monta o topo.
-import { onUser, obter, sair, trocarSenha } from "./store.js";
+import { onUser, obter, sair, trocarSenha, definir } from "./store.js";
+import { parseYT } from "./yt.js";
 
 export const destino = (papel) => (papel === "terapeuta" ? "terapeuta.html" : papel === "admin" ? "admin.html" : "recepcao.html");
 export const hhmm = (ts) => new Date(ts).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
@@ -90,4 +91,25 @@ export function grupoCopiar(texto) {
   };
   i.onfocus = () => i.select();
   g.append(i, b); return g;
+}
+
+// Cartão "Vídeo na TV": quem estiver na recepção/administração escolhe o que toca quando ninguém está sendo chamado.
+export async function cartaoVideo(onde, B) {
+  const d = document.createElement("div"); d.className = "card";
+  d.innerHTML = `<h2>Vídeo na TV (YouTube)</h2>
+    <p style="margin:0 0 8px;color:var(--mut)">Toca na TV enquanto ninguém está sendo chamado. Some durante a chamada e volta depois. Cole o link de um vídeo ou de uma lista de reprodução. (Alguns vídeos não permitem ser exibidos em outro site; se não aparecer, escolha outro.)</p>
+    <input class="u" placeholder="Link do YouTube">
+    <div class="m"></div>
+    <div class="row" style="margin-top:8px"><button class="ap">Colocar na TV</button><button class="ghost pa">Parar vídeo</button></div>`;
+  const u = d.querySelector(".u"), m = d.querySelector(".m");
+  const msg = (t, ok) => { m.innerHTML = `<div class="${ok ? "ok-msg" : "erro"}"></div>`; m.firstChild.textContent = t; };
+  try { const v = await obter(`${B}/painel/video`); if (v) { u.value = v.url || ""; if (v.ligado && v.url) msg("Vídeo ligado.", true); } } catch {}
+  d.querySelector(".ap").onclick = async () => {
+    if (!parseYT(u.value)) return msg("Não reconheci esse link do YouTube.");
+    try { await definir(`${B}/painel/video`, { url: u.value.trim(), ligado: true }); msg("Pronto: o vídeo vai tocar na TV.", true); } catch (e) { msg(msgErro(e)); }
+  };
+  d.querySelector(".pa").onclick = async () => {
+    try { await definir(`${B}/painel/video`, { url: u.value.trim(), ligado: false }); msg("Vídeo parado.", true); } catch (e) { msg(msgErro(e)); }
+  };
+  onde.append(d);
 }

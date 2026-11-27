@@ -95,6 +95,16 @@ service cloud.firestore {
           && getAfter(/databases/$(database)/documents/locais/$(loc)).data.donoUid == request.auth.uid;
         allow update: if admin(loc);
       }
+      // Vídeo exibido na TV (recepção ou administração escolhem; a TV lê pelo código).
+      match /painel/{doc} {
+        allow get: if true;
+        allow write: if recep(loc);
+      }
+      // Imagens da TV (fundo/logo) em formato texto; só a administração envia, a TV lê pelo código.
+      match /imagens/{id} {
+        allow get: if true;
+        allow write: if admin(loc);
+      }
       match /terapias/{id}   { allow read: if membro(loc); allow write: if recep(loc); }
       match /terapeutas/{id} { allow read: if membro(loc); allow write: if recep(loc); }
 

@@ -22,8 +22,15 @@ input[type=range]{padding:0}
     <h2>Configurar a TV</h2>
     <p style="margin:0 0 10px;color:var(--mut)">O quadro abaixo é a tela da TV. <b>Adicione</b> elementos, <b>arraste</b> para onde quiser e <b>puxe o canto amarelo</b> para mudar o tamanho. Clique em um elemento para ajustar cor, tamanho de letra e texto.</p>
     <div class="barra" id="adicionar"></div>
+    <div class="barra">
+      <button class="ghost" id="bFundo">🖼️ Imagem de fundo</button><button class="ghost" id="bSemFundo">Remover imagem de fundo</button>
+      <button class="ghost" id="bImg">+ Enviar logo / imagem</button>
+      <input type="file" id="arq" accept="image/*" hidden>
+    </div>
+    <div id="upMsg"></div>
     <div class="grade">
       <div><label>Cor do fundo</label><input type="color" id="fundo"></div>
+      <div><label>Tempo da chamada na tela (segundos)</label><input id="tempo" type="number" min="5" max="120"></div>
       <div><label>Pré-visualizar</label><select id="previa"><option value="com">Com uma chamada (exemplo)</option><option value="sem">Sem chamada</option></select></div>
     </div>
   </div>
@@ -36,10 +43,14 @@ input[type=range]{padding:0}
       <div><label>Tamanho da letra</label><input id="pTam" type="range" min="1" max="30" step="0.5"></div>
       <div><label id="lCor">Cor</label><input id="pCor" type="color"></div>
       <div id="gAlinha"><label>Alinhamento</label><select id="pAlinha"><option value="left">Esquerda</option><option value="center">Centro</option><option value="right">Direita</option></select></div>
+      <div id="gAjuste"><label>Ajuste da imagem</label><select id="pAjuste"><option value="contain">Inteira (sem cortar)</option><option value="cover">Preencher (pode cortar)</option></select></div>
       <div id="gNegrito"><label>Negrito</label><select id="pNegrito"><option value="0">Normal</option><option value="1">Negrito</option></select></div>
     </div>
+    <label style="margin-top:12px">Alinhar na tela</label>
+    <div class="row"><button class="ghost" data-al="x0">⬅ Esquerda</button><button class="ghost" data-al="x1">↔ Centro</button><button class="ghost" data-al="x2">Direita ➡</button><button class="ghost" data-al="y0">⬆ Topo</button><button class="ghost" data-al="y1">↕ Meio</button><button class="ghost" data-al="y2">⬇ Base</button></div>
     <div class="row" style="margin-top:12px"><button class="ghost" id="frente">Trazer para frente</button><button class="ghost" id="tras">Enviar para trás</button><button class="bad" id="remover">Remover</button></div>
   </div>
+  <div id="cartaoVideo"></div>
   <div class="card">
     <div id="msg"></div>
     <div class="row"><button class="ok" id="salvar">💾 Salvar layout da TV</button><button class="ghost" id="padrao">Restaurar padrão</button></div>
@@ -47,17 +58,21 @@ input[type=range]{padding:0}
   </div>
 </main>
 <script type="module">
-import {atualizar} from "./store.js";
-import {exigir,topo,msgErro} from "./sessao.js";
-import {TIPOS,NOVO,PADRAO,copiar,novoId,aplicar,preencher,ajustar,desenharTudo} from "./tvlayout.js";
+import {atualizar,definir,obter,apagar} from "./store.js";
+import {exigir,topo,msgErro,cartaoVideo} from "./sessao.js";
+import {TIPOS,NOVO,PADRAO,IMG,copiar,novoId,aplicar,preencher,ajustar,desenharTudo,carregarImagens,imagensUsadas} from "./tvlayout.js";
 const $=id=>document.getElementById(id);
 const perfil=await exigir(["admin"]);
 topo(perfil,"Configurar a TV");
-const loc=perfil.loc;
+const loc=perfil.loc,B=`locais/${loc}`;
 let L=copiar(perfil.local.tvLayout||PADRAO),sel=null,start=null;
+if(L.tempo==null)L.tempo=PADRAO.tempo;
+const usadasInicio=imagensUsadas(L),enviadas=new Set();
+await carregarImagens(L,id=>obter(`${B}/imagens/${id}`));
 const board=$("board");
 const hora=()=>new Date().toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"});
-const dados=()=>$("previa").value==="com"
+const dados=()=>({editor:true,...dadosBase()});
+const dadosBase=()=>$("previa").value==="com"
   ?{nome:"Maria",mensagem:"Dirija-se à recepção",ultimas:["João","Ana","Pedro"],hora:hora(),local:perfil.local.nome}
   :{nome:"",mensagem:"",ultimas:[],hora:hora(),local:perfil.local.nome};
 const item=id=>L.itens.find(i=>i.id===id);
@@ -74,19 +89,23 @@ function marcar(){
 function painel(){
   const it=sel&&item(sel);$("props").hidden=!it;if(!it)return;
   $("propsTitulo").textContent=TIPOS[it.tipo];
+  const sem=["caixa","imagem","video"].includes(it.tipo);
   $("gTexto").hidden=it.tipo!=="texto";$("gVazio").hidden=it.tipo!=="nome";
-  $("gAlinha").hidden=$("gNegrito").hidden=it.tipo==="caixa";
+  $("gAlinha").hidden=$("gNegrito").hidden=sem;$("gAjuste").hidden=it.tipo!=="imagem";
+  $("pCor").parentElement.hidden=it.tipo==="imagem"||it.tipo==="video";
   $("lCor").textContent=it.tipo==="caixa"?"Cor da caixa":"Cor da letra";
   $("pTexto").value=it.texto||"";$("pVazio").value=it.vazio||"";$("pTam").value=it.tam;$("pCor").value=it.cor||"#ffffff";
   $("pAlinha").value=it.alinha||"center";$("pNegrito").value=it.negrito?"1":"0";
-  $("pTam").parentElement.hidden=it.tipo==="caixa";
+  $("pTam").parentElement.hidden=sem;
+  $("pAjuste").value=it.ajuste||"contain";
 }
 function atualiza(it,refazTexto){aplicar(el(it.id),it);if(refazTexto){preencher(el(it.id),it,dados());marcar()}}
 
 // --- adicionar ---
 Object.entries(TIPOS).forEach(([tipo,nome])=>{
   const b=document.createElement("button");b.textContent="+ "+nome;
-  b.onclick=()=>{const n=NOVO[tipo];const it={id:novoId(),tipo,x:Math.round((100-n.w)/2),y:Math.round((100-n.h)/2),cor:"#ffffff",alinha:"center",...n};L.itens.push(it);sel=it.id;desenhar()};
+  b.onclick=()=>{if(tipo==="video"){const v=L.itens.find(i=>i.tipo==="video");if(v){sel=v.id;marcar();return}}
+    const n=NOVO[tipo];const it={id:novoId(),tipo,x:Math.round((100-n.w)/2),y:Math.round((100-n.h)/2),cor:"#ffffff",alinha:"center",...n};L.itens.push(it);sel=it.id;desenhar()};
   $("adicionar").append(b);
 });
 $("fundo").value=L.fundo||"#0b2239";
@@ -102,15 +121,33 @@ board.addEventListener("pointerdown",ev=>{
   board.setPointerCapture(ev.pointerId);ev.preventDefault();
 });
 const arred=v=>Math.round(v*2)/2;
+// ---- ímã: gruda nas bordas/centros dos outros elementos e da tela, com linhas-guia ----
+function candidatos(it){const xs=[0,50,100],ys=[0,50,100];
+  L.itens.forEach(o=>{if(o.id===it.id)return;xs.push(o.x,o.x+o.w/2,o.x+o.w);ys.push(o.y,o.y+o.h/2,o.y+o.h)});return {xs,ys}}
+function ima(valores,cands,lim){let m=null;
+  for(const v of valores)for(const c of cands){const d=c-v;if(Math.abs(d)<=lim&&(m===null||Math.abs(d)<Math.abs(m.d)))m={d,c}}return m}
+function guias(vx,vy){board.querySelectorAll(".guia").forEach(g=>g.remove());
+  const mk=(css)=>{const g=document.createElement("div");g.className="guia";g.style.cssText="position:absolute;background:#ff3df2;z-index:9;pointer-events:none;"+css;board.append(g)};
+  vx.forEach(x=>mk(`left:${x}%;top:0;width:2px;height:100%;margin-left:-1px`));vy.forEach(y=>mk(`top:${y}%;left:0;height:2px;width:100%;margin-top:-1px`))}
 board.addEventListener("pointermove",ev=>{
   if(!start||!sel)return;const it=item(sel);
   const dx=(ev.clientX-start.x)/start.r.width*100,dy=(ev.clientY-start.y)/start.r.height*100;
-  if(start.redim){it.w=arred(Math.min(100-it.x,Math.max(3,start.iw+dx)));it.h=arred(Math.min(100-it.y,Math.max(3,start.ih+dy)))}
-  else{it.x=arred(Math.min(100-it.w,Math.max(0,start.ix+dx)));it.y=arred(Math.min(100-it.h,Math.max(0,start.iy+dy)))}
-  atualiza(it,false);
+  const {xs,ys}=candidatos(it),limX=8/start.r.width*100,limY=8/start.r.height*100,livre=ev.altKey;
+  const gx=[],gy=[];
+  if(start.redim){
+    let nw=Math.max(3,start.iw+dx),nh=Math.max(3,start.ih+dy);
+    if(!livre){const ax=ima([it.x+nw],xs,limX);if(ax){nw+=ax.d;gx.push(ax.c)}const ay=ima([it.y+nh],ys,limY);if(ay){nh+=ay.d;gy.push(ay.c)}}
+    it.w=Math.round(Math.min(100-it.x,nw)*100)/100;it.h=Math.round(Math.min(100-it.y,nh)*100)/100;
+  }else{
+    let nx=start.ix+dx,ny=start.iy+dy;
+    if(!livre){const ax=ima([nx,nx+it.w/2,nx+it.w],xs,limX);if(ax){nx+=ax.d;gx.push(ax.c)}const ay=ima([ny,ny+it.h/2,ny+it.h],ys,limY);if(ay){ny+=ay.d;gy.push(ay.c)}}
+    it.x=Math.round(Math.min(100-it.w,Math.max(0,nx))*100)/100;it.y=Math.round(Math.min(100-it.h,Math.max(0,ny))*100)/100;
+  }
+  guias(gx,gy);atualiza(it,false);
 });
-board.addEventListener("pointerup",()=>start=null);
-board.addEventListener("pointercancel",()=>start=null);
+const solta=()=>{start=null;guias([],[])};
+board.addEventListener("pointerup",solta);
+board.addEventListener("pointercancel",solta);
 document.addEventListener("keydown",ev=>{
   if(!sel||/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName))return;
   const it=item(sel);const p=ev.shiftKey?5:0.5;let m=true;
@@ -124,17 +161,61 @@ document.addEventListener("keydown",ev=>{
 const edit=(campo,conv,refaz)=>ev=>{const it=item(sel);if(!it)return;it[campo]=conv(ev.target.value);atualiza(it,refaz)};
 $("pTexto").oninput=edit("texto",v=>v,true);$("pVazio").oninput=edit("vazio",v=>v,true);
 $("pTam").oninput=edit("tam",Number,false);$("pCor").oninput=edit("cor",v=>v,false);
+$("pAjuste").onchange=edit("ajuste",v=>v,true);
+document.querySelectorAll("[data-al]").forEach(b=>b.onclick=()=>{const it=item(sel);if(!it)return;const k=b.dataset.al;
+  if(k==="x0")it.x=0;else if(k==="x1")it.x=(100-it.w)/2;else if(k==="x2")it.x=100-it.w;
+  else if(k==="y0")it.y=0;else if(k==="y1")it.y=(100-it.h)/2;else it.y=100-it.h;atualiza(it,false)});
+$("tempo").value=L.tempo;$("tempo").oninput=()=>{L.tempo=Math.max(5,Math.min(120,Number($("tempo").value)||20))};
 $("pAlinha").onchange=edit("alinha",v=>v,false);$("pNegrito").onchange=edit("negrito",v=>v==="1",false);
 $("remover").onclick=()=>{L.itens=L.itens.filter(i=>i.id!==sel);sel=null;desenhar()};
 const mover=d=>{const i=L.itens.findIndex(x=>x.id===sel),j=Math.max(0,Math.min(L.itens.length-1,i+d));if(i<0||i===j)return;const [x]=L.itens.splice(i,1);L.itens.splice(j,0,x);desenhar()};
 $("frente").onclick=()=>mover(1);$("tras").onclick=()=>mover(-1);
 
+// --- imagens (fundo e logo): reduzidas no próprio navegador e guardadas no banco ---
+const upMsg=(t,ok)=>{$("upMsg").innerHTML=`<div class="${ok?"ok-msg":"erro"}"></div>`;$("upMsg").firstChild.textContent=t};
+async function processar(file,max,fundo){
+  const bmp=await createImageBitmap(file);let esc=Math.min(1,max/Math.max(bmp.width,bmp.height));
+  for(let i=0;i<6;i++){
+    const w=Math.max(1,Math.round(bmp.width*esc)),h=Math.max(1,Math.round(bmp.height*esc));
+    const cv=document.createElement("canvas");cv.width=w;cv.height=h;const g=cv.getContext("2d");
+    if(fundo){g.fillStyle="#000";g.fillRect(0,0,w,h)}g.drawImage(bmp,0,0,w,h);
+    const tipo=fundo?"image/jpeg":"image/webp";let q=.85,d=cv.toDataURL(tipo,q);
+    if(!d.startsWith("data:"+tipo))d=cv.toDataURL("image/png");
+    else while(d.length>900000&&q>.5){q-=.1;d=cv.toDataURL(tipo,q)}
+    if(d.length<=900000)return {dados:d,w,h};esc*=.75;
+  }
+  throw {message:"A imagem é grande demais. Tente uma menor."};
+}
+let modoArq=null;
+const pedir=m=>{modoArq=m;$("arq").value="";$("arq").click()};
+$("bFundo").onclick=()=>pedir("fundo");$("bImg").onclick=()=>pedir("logo");
+$("bSemFundo").onclick=()=>{L.fundoImg="";desenhar()};
+$("arq").onchange=async()=>{
+  const f=$("arq").files[0];if(!f)return;const fundo=modoArq==="fundo";
+  upMsg("Enviando imagem…",true);
+  try{
+    const {dados:d,w,h}=await processar(f,fundo?1600:800,fundo);
+    const id=novoId();await definir(`${B}/imagens/${id}`,{dados:d,w,h,criadoEm:Date.now()});
+    IMG.set(id,d);enviadas.add(id);
+    if(fundo){L.fundoImg=id}
+    else{const larg=22,alt=Math.min(70,Math.round(larg*(h/w)*(16/9)*10)/10);
+      const it={id:novoId(),tipo:"imagem",img:id,x:Math.round((100-larg)/2),y:Math.max(0,Math.round((100-alt)/2)),w:larg,h:alt,tam:4,cor:"#ffffff",alinha:"center",ajuste:"contain"};L.itens.push(it);sel=it.id}
+    desenhar();upMsg("Imagem enviada. Lembre de clicar em Salvar.",true);
+  }catch(e){upMsg(msgErro(e))}
+};
+await cartaoVideo($("cartaoVideo"),B);
+
 // --- salvar / restaurar ---
 $("salvar").onclick=async()=>{
-  try{await atualizar(`locais/${loc}`,{tvLayout:L});$("msg").innerHTML='<div class="ok-msg">Layout salvo. A TV atualiza sozinha.</div>'}
+  try{await atualizar(`locais/${loc}`,{tvLayout:L});
+    // apaga do banco as imagens que não são mais usadas
+    const usadas=imagensUsadas(L);
+    for(const id of new Set([...usadasInicio,...enviadas]))if(!usadas.has(id)){try{await apagar(`${B}/imagens/${id}`)}catch{}}
+    usadasInicio.clear();usadas.forEach(i=>usadasInicio.add(i));enviadas.clear();
+    $("msg").innerHTML='<div class="ok-msg">Layout salvo. A TV atualiza sozinha.</div>'}
   catch(e){$("msg").innerHTML='<div class="erro"></div>';$("msg").firstChild.textContent=msgErro(e)}
 };
-$("padrao").onclick=()=>{if(!confirm("Voltar ao layout padrão? Você ainda precisa clicar em Salvar."))return;L=copiar(PADRAO);sel=null;$("fundo").value=L.fundo;desenhar()};
+$("padrao").onclick=()=>{if(!confirm("Voltar ao layout padrão? Você ainda precisa clicar em Salvar."))return;L=copiar(PADRAO);sel=null;$("fundo").value=L.fundo;$("tempo").value=L.tempo;desenhar()};
 addEventListener("resize",()=>{tamanho()});
 desenhar();
 </script></body></html>

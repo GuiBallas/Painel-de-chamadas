@@ -44,7 +44,7 @@
 </main>
 <script type="module">
 import {ouvir,obter,criar,atualizar,apagar,MODO,inicioDoDia} from "./store.js";
-import {exigir,topo,formatarCodigo,cartaoSenha,porHorario,infoCrianca} from "./sessao.js";
+import {exigir,topo,formatarCodigo,cartaoSenha,porHorario,infoCrianca,cartaoVideo} from "./sessao.js";
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;");
 const perfil=await exigir(["admin","recepcao"]);
@@ -127,5 +127,6 @@ if(perfil.papel==="admin"){
   l.style.cssText="display:block;text-align:center;padding:14px;margin-bottom:16px;border-radius:14px;background:var(--pri);color:#fff;font-weight:700;text-decoration:none";
   document.querySelector("main").prepend(l);
 }
+await cartaoVideo($("extras"),B);
 cartaoSenha($("extras"));
 </script></body></html>

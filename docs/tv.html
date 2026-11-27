@@ -31,14 +31,31 @@ body{margin:0;height:100vh;font-family:system-ui,Segoe UI,Roboto,sans-serif;back
 <button id="trocar">trocar local</button>
 <script type="module">
 import {ouvir,obter,ouvirDoc,inicioDoDia} from "./store.js";
-import {PADRAO,copiar,ajustar,desenharTudo,atualizarDados} from "./tvlayout.js";
+import {PADRAO,copiar,ajustar,desenharTudo,atualizarDados,carregarImagens} from "./tvlayout.js";
+import {parseYT,carregarYT,opcoesPlayer} from "./yt.js";
 import {limparCodigo,formatarCodigo} from "./sessao.js";
 const $=id=>document.getElementById(id);
 // ---- quadro da TV (layout definido pela administração) ----
 let layout=copiar(PADRAO);
 const dados={nome:"",mensagem:"",ultimas:[],hora:"",local:""};
 const board=$("board");
-function desenhar(){ajustar(board,innerWidth,innerHeight);desenharTudo(board,layout,dados);document.body.style.background=layout.fundo}
+function desenhar(){ajustar(board,innerWidth,innerHeight);desenharTudo(board,layout,dados);document.body.style.background=layout.fundo;montarVideo()}
+// ---- vídeo do YouTube: toca quando ninguém está sendo chamado ----
+let player=null,videoEl=null,videoCfg=null,chamadaAtiva=false,idAtual=null,timerChamada=null,codAtual=null;
+function montarVideo(){
+  player=null;const it=layout.itens.find(i=>i.tipo==="video");
+  videoEl=it?board.querySelector(`[data-id="${it.id}"]`):null;
+  if(!videoEl||!videoCfg)return;
+  const alvo=document.createElement("div");videoEl.append(alvo);
+  if(chamadaAtiva)videoEl.style.visibility="hidden";
+  carregarYT().then(()=>{
+    if(!videoEl||!videoEl.contains(alvo))return;
+    player=new YT.Player(alvo,opcoesPlayer(videoCfg,{onReady:e=>{ if(somOk)e.target.unMute();else e.target.mute(); if(!chamadaAtiva)e.target.playVideo() }}));
+  }).catch(()=>{});
+}
+function pausarVideo(){if(videoEl)videoEl.style.visibility="hidden";try{player&&player.pauseVideo()}catch{}}
+function retomarVideo(){if(videoEl)videoEl.style.visibility="visible";try{if(player){if(somOk)player.unMute();player.playVideo()}}catch{}}
+function fimChamada(){chamadaAtiva=false;idAtual=null;dados.nome="";dados.mensagem="";refrescar();retomarVideo()}
 function refrescar(){atualizarDados(board,layout,dados)}
 addEventListener("resize",()=>ajustar(board,innerWidth,innerHeight));
 const agora=()=>new Date().toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"});
@@ -63,6 +80,7 @@ function falar(txt,vezes=2){
 $("btn").onclick=async()=>{
   ctx=new (window.AudioContext||window.webkitAudioContext)();await ctx.resume();somOk=true;
   $("ativar").remove();gongo();setTimeout(()=>falar("Som ativado.",1),1300);
+  try{if(player){player.unMute();if(!chamadaAtiva)player.playVideo()}}catch{}
   try{await navigator.wakeLock?.request("screen")}catch{}
   try{document.documentElement.requestFullscreen?.()}catch{}
 };
@@ -70,15 +88,24 @@ $("btn").onclick=async()=>{
 const anunciadas=new Map(); let primeira=true; const abertura=Date.now();
 function anunciar(c,mudo){
   const dest=c.destino||"à recepção";
-  dados.nome=c.crianca;dados.mensagem="Dirija-se "+dest;refrescar();if(!mudo)piscar();
+  dados.nome=c.crianca;dados.mensagem="Dirija-se "+dest;idAtual=c.id;refrescar();
+  if(!mudo){piscar();chamadaAtiva=true;pausarVideo();clearTimeout(timerChamada);timerChamada=setTimeout(fimChamada,(layout.tempo||20)*1000)}
   if(somOk&&!mudo){gongo();setTimeout(()=>falar(`${c.crianca}, por favor, dirija-se ${dest}.`),1500)}
 }
 let iniciado=false;
+const lerImagem=cod=>id=>obter(`locais/${cod}/imagens/${id}`);
+async function aplicarLayout(novo){layout=copiar(novo);await carregarImagens(layout,lerImagem(codAtual));desenhar()}
 function iniciarPainel(cod,local){
-  if(iniciado)return;iniciado=true;
-  dados.local=local.nome;if(local.tvLayout)layout=copiar(local.tvLayout);desenhar();$("codigoTela").hidden=true;$("ativar").hidden=false;$("btn").focus();
+  if(iniciado)return;iniciado=true;codAtual=cod;
+  dados.local=local.nome;$("codigoTela").hidden=true;$("ativar").hidden=false;$("btn").focus();
+  aplicarLayout(local.tvLayout||PADRAO);
   ouvirDoc(`locais/${cod}`,l=>{if(!l)return;dados.local=l.nome;const novo=l.tvLayout||PADRAO;
-    if(JSON.stringify(novo)!==JSON.stringify(layout)){layout=copiar(novo);desenhar()}else refrescar()});
+    if(JSON.stringify(novo)!==JSON.stringify(layout))aplicarLayout(novo);else refrescar()});
+  ouvirDoc(`locais/${cod}/painel/video`,v=>{
+    const cfg=v&&v.ligado?parseYT(v.url):null;
+    if(JSON.stringify(cfg)===JSON.stringify(videoCfg))return;
+    videoCfg=cfg;if(videoEl)videoEl.innerHTML="";montarVideo();
+  });
   ouvir(`locais/${cod}/chamadas`,tratar,["chegouEm",">=",inicioDoDia()],e=>console.error(e));
 }
 async function tentar(c){
@@ -137,9 +164,7 @@ function tratar(lista){
     anunciar(c);
   });
   primeira=false;
-  if(!chamando.length){dados.nome="";dados.mensagem=""}
-  else if(!dados.nome){anunciar(chamando[0],true)}
-  const rec=doDia.filter(c=>c.chamadaTs&&c.status!=="chamando").sort((a,b)=>b.chamadaTs-a.chamadaTs).slice(0,5);
+  const rec=doDia.filter(c=>c.chamadaTs&&!(chamadaAtiva&&c.id===idAtual)).sort((a,b)=>b.chamadaTs-a.chamadaTs).slice(0,5);
   dados.ultimas=rec.map(c=>c.crianca);
   refrescar();
 }
