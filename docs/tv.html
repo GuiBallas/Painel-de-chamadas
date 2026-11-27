@@ -31,7 +31,7 @@ body{margin:0;height:100vh;font-family:system-ui,Segoe UI,Roboto,sans-serif;back
 <button id="trocar">trocar local</button>
 <script type="module">
 import {ouvir,obter,ouvirDoc,inicioDoDia} from "./store.js";
-import {PADRAO,copiar,ajustar,desenharTudo,atualizarDados,carregarImagens} from "./tvlayout.js";
+import {PADRAO,copiar,ajustar,desenharTudo,atualizarDados} from "./tvlayout.js";
 import {parseYT,carregarYT,opcoesPlayer} from "./yt.js";
 import {limparCodigo,formatarCodigo} from "./sessao.js";
 const $=id=>document.getElementById(id);
@@ -93,8 +93,7 @@ function anunciar(c,mudo){
   if(somOk&&!mudo){gongo();setTimeout(()=>falar(`${c.crianca}, por favor, dirija-se ${dest}.`),1500)}
 }
 let iniciado=false;
-const lerImagem=cod=>id=>obter(`locais/${cod}/imagens/${id}`);
-async function aplicarLayout(novo){layout=copiar(novo);await carregarImagens(layout,lerImagem(codAtual));desenhar()}
+function aplicarLayout(novo){layout=copiar(novo);desenhar()}
 function iniciarPainel(cod,local){
   if(iniciado)return;iniciado=true;codAtual=cod;
   dados.local=local.nome;$("codigoTela").hidden=true;$("ativar").hidden=false;$("btn").focus();

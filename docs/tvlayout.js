@@ -8,7 +8,6 @@ export const TIPOS = {
   relogio: "Relógio",
   local: "Nome do local",
   ultimas: "Últimas chamadas",
-  imagem: "Imagem / logo",
   video: "Vídeo do YouTube",
 };
 export const NOVO = {
@@ -19,7 +18,6 @@ export const NOVO = {
   relogio: { w: 20, h: 8, tam: 4, alinha: "right" },
   local: { w: 40, h: 8, tam: 4, alinha: "left" },
   ultimas: { w: 90, h: 12, tam: 3.4, alinha: "left", cor: "#cbd5e1" },
-  imagem: { w: 20, h: 20, tam: 4 },
   video: { w: 44, h: 50, tam: 4 },
 };
 export const PADRAO = {
@@ -36,17 +34,6 @@ export const PADRAO = {
 };
 export const copiar = (o) => JSON.parse(JSON.stringify(o));
 export const novoId = () => "i" + Math.random().toString(36).slice(2, 8);
-
-// imagens enviadas (id -> data URL), carregadas do banco pela TV e pelo editor
-export const IMG = new Map();
-export async function carregarImagens(layout, carregar) {
-  const ids = new Set([layout.fundoImg, ...layout.itens.filter((i) => i.tipo === "imagem").map((i) => i.img)].filter(Boolean));
-  for (const id of ids) {
-    if (IMG.has(id)) continue;
-    try { const d = await carregar(id); if (d && d.dados) IMG.set(id, d.dados); } catch {}
-  }
-}
-export const imagensUsadas = (layout) => new Set([layout.fundoImg, ...layout.itens.filter((i) => i.tipo === "imagem").map((i) => i.img)].filter(Boolean));
 
 const JUST = { left: "flex-start", center: "center", right: "flex-end" };
 export function aplicar(e, it) {
@@ -69,15 +56,6 @@ export function preencher(e, it, d) {
     case "mensagem": t = d.mensagem || ""; break;
     case "relogio": t = d.hora || ""; break;
     case "local": t = d.local || ""; break;
-    case "imagem": {
-      const src = IMG.get(it.img);
-      let im = e.firstChild;
-      if (!im || im.tagName !== "IMG") { e.textContent = ""; im = document.createElement("img"); im.style.cssText = "width:100%;height:100%;pointer-events:none;display:block"; e.append(im); }
-      im.style.objectFit = it.ajuste || "contain";
-      if (src && im.getAttribute("src") !== src) im.src = src;
-      if (!src) im.removeAttribute("src");
-      return;
-    }
     case "video":
       if (d.editor) t = "▶  Vídeo do YouTube";
       else return; // na TV o player do YouTube fica aqui dentro
@@ -96,11 +74,8 @@ export function ajustar(board, largMax, altMax) {
 }
 export function desenharTudo(board, layout, d) {
   board.style.background = layout.fundo || "#0b2239";
-  const fi = layout.fundoImg && IMG.get(layout.fundoImg);
-  board.style.backgroundImage = "none";
-  if (fi) { board.style.backgroundImage = `url("${fi}")`; board.style.backgroundSize = "cover"; board.style.backgroundPosition = "center"; }
   board.innerHTML = "";
-  layout.itens.forEach((it) => { const e = criarElemento(it); preencher(e, it, d); board.append(e); });
+  layout.itens.forEach((it) => { if (!TIPOS[it.tipo]) return; const e = criarElemento(it); preencher(e, it, d); board.append(e); });
 }
 export function atualizarDados(board, layout, d) {
   layout.itens.forEach((it) => { const e = board.querySelector(`[data-id="${it.id}"]`); if (e) preencher(e, it, d); });

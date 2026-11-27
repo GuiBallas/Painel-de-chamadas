@@ -22,12 +22,6 @@ input[type=range]{padding:0}
     <h2>Configurar a TV</h2>
     <p style="margin:0 0 10px;color:var(--mut)">O quadro abaixo é a tela da TV. <b>Adicione</b> elementos, <b>arraste</b> para onde quiser e <b>puxe o canto amarelo</b> para mudar o tamanho. Clique em um elemento para ajustar cor, tamanho de letra e texto.</p>
     <div class="barra" id="adicionar"></div>
-    <div class="barra">
-      <button class="ghost" id="bFundo">🖼️ Imagem de fundo</button><button class="ghost" id="bSemFundo">Remover imagem de fundo</button>
-      <button class="ghost" id="bImg">+ Enviar logo / imagem</button>
-      <input type="file" id="arq" accept="image/*" hidden>
-    </div>
-    <div id="upMsg"></div>
     <div class="grade">
       <div><label>Cor do fundo</label><input type="color" id="fundo"></div>
       <div><label>Tempo da chamada na tela (segundos)</label><input id="tempo" type="number" min="5" max="120"></div>
@@ -43,7 +37,6 @@ input[type=range]{padding:0}
       <div><label>Tamanho da letra</label><input id="pTam" type="range" min="1" max="30" step="0.5"></div>
       <div><label id="lCor">Cor</label><input id="pCor" type="color"></div>
       <div id="gAlinha"><label>Alinhamento</label><select id="pAlinha"><option value="left">Esquerda</option><option value="center">Centro</option><option value="right">Direita</option></select></div>
-      <div id="gAjuste"><label>Ajuste da imagem</label><select id="pAjuste"><option value="contain">Inteira (sem cortar)</option><option value="cover">Preencher (pode cortar)</option></select></div>
       <div id="gNegrito"><label>Negrito</label><select id="pNegrito"><option value="0">Normal</option><option value="1">Negrito</option></select></div>
     </div>
     <label style="margin-top:12px">Alinhar na tela</label>
@@ -58,17 +51,16 @@ input[type=range]{padding:0}
   </div>
 </main>
 <script type="module">
-import {atualizar,definir,obter,apagar} from "./store.js";
+import {atualizar} from "./store.js";
 import {exigir,topo,msgErro,cartaoVideo} from "./sessao.js";
-import {TIPOS,NOVO,PADRAO,IMG,copiar,novoId,aplicar,preencher,ajustar,desenharTudo,carregarImagens,imagensUsadas} from "./tvlayout.js";
+import {TIPOS,NOVO,PADRAO,copiar,novoId,aplicar,preencher,ajustar,desenharTudo} from "./tvlayout.js";
 const $=id=>document.getElementById(id);
 const perfil=await exigir(["admin"]);
 topo(perfil,"Configurar a TV");
 const loc=perfil.loc,B=`locais/${loc}`;
 let L=copiar(perfil.local.tvLayout||PADRAO),sel=null,start=null;
 if(L.tempo==null)L.tempo=PADRAO.tempo;
-const usadasInicio=imagensUsadas(L),enviadas=new Set();
-await carregarImagens(L,id=>obter(`${B}/imagens/${id}`));
+L.itens=L.itens.filter(i=>TIPOS[i.tipo]);
 const board=$("board");
 const hora=()=>new Date().toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"});
 const dados=()=>({editor:true,...dadosBase()});
@@ -89,15 +81,14 @@ function marcar(){
 function painel(){
   const it=sel&&item(sel);$("props").hidden=!it;if(!it)return;
   $("propsTitulo").textContent=TIPOS[it.tipo];
-  const sem=["caixa","imagem","video"].includes(it.tipo);
+  const sem=["caixa","video"].includes(it.tipo);
   $("gTexto").hidden=it.tipo!=="texto";$("gVazio").hidden=it.tipo!=="nome";
-  $("gAlinha").hidden=$("gNegrito").hidden=sem;$("gAjuste").hidden=it.tipo!=="imagem";
-  $("pCor").parentElement.hidden=it.tipo==="imagem"||it.tipo==="video";
+  $("gAlinha").hidden=$("gNegrito").hidden=sem;
+  $("pCor").parentElement.hidden=it.tipo==="video";
   $("lCor").textContent=it.tipo==="caixa"?"Cor da caixa":"Cor da letra";
   $("pTexto").value=it.texto||"";$("pVazio").value=it.vazio||"";$("pTam").value=it.tam;$("pCor").value=it.cor||"#ffffff";
   $("pAlinha").value=it.alinha||"center";$("pNegrito").value=it.negrito?"1":"0";
   $("pTam").parentElement.hidden=sem;
-  $("pAjuste").value=it.ajuste||"contain";
 }
 function atualiza(it,refazTexto){aplicar(el(it.id),it);if(refazTexto){preencher(el(it.id),it,dados());marcar()}}
 
@@ -161,7 +152,6 @@ document.addEventListener("keydown",ev=>{
 const edit=(campo,conv,refaz)=>ev=>{const it=item(sel);if(!it)return;it[campo]=conv(ev.target.value);atualiza(it,refaz)};
 $("pTexto").oninput=edit("texto",v=>v,true);$("pVazio").oninput=edit("vazio",v=>v,true);
 $("pTam").oninput=edit("tam",Number,false);$("pCor").oninput=edit("cor",v=>v,false);
-$("pAjuste").onchange=edit("ajuste",v=>v,true);
 document.querySelectorAll("[data-al]").forEach(b=>b.onclick=()=>{const it=item(sel);if(!it)return;const k=b.dataset.al;
   if(k==="x0")it.x=0;else if(k==="x1")it.x=(100-it.w)/2;else if(k==="x2")it.x=100-it.w;
   else if(k==="y0")it.y=0;else if(k==="y1")it.y=(100-it.h)/2;else it.y=100-it.h;atualiza(it,false)});
@@ -171,47 +161,11 @@ $("remover").onclick=()=>{L.itens=L.itens.filter(i=>i.id!==sel);sel=null;desenha
 const mover=d=>{const i=L.itens.findIndex(x=>x.id===sel),j=Math.max(0,Math.min(L.itens.length-1,i+d));if(i<0||i===j)return;const [x]=L.itens.splice(i,1);L.itens.splice(j,0,x);desenhar()};
 $("frente").onclick=()=>mover(1);$("tras").onclick=()=>mover(-1);
 
-// --- imagens (fundo e logo): reduzidas no próprio navegador e guardadas no banco ---
-const upMsg=(t,ok)=>{$("upMsg").innerHTML=`<div class="${ok?"ok-msg":"erro"}"></div>`;$("upMsg").firstChild.textContent=t};
-async function processar(file,max,fundo){
-  const bmp=await createImageBitmap(file);let esc=Math.min(1,max/Math.max(bmp.width,bmp.height));
-  for(let i=0;i<6;i++){
-    const w=Math.max(1,Math.round(bmp.width*esc)),h=Math.max(1,Math.round(bmp.height*esc));
-    const cv=document.createElement("canvas");cv.width=w;cv.height=h;const g=cv.getContext("2d");
-    if(fundo){g.fillStyle="#000";g.fillRect(0,0,w,h)}g.drawImage(bmp,0,0,w,h);
-    const tipo=fundo?"image/jpeg":"image/webp";let q=.85,d=cv.toDataURL(tipo,q);
-    if(!d.startsWith("data:"+tipo))d=cv.toDataURL("image/png");
-    else while(d.length>900000&&q>.5){q-=.1;d=cv.toDataURL(tipo,q)}
-    if(d.length<=900000)return {dados:d,w,h};esc*=.75;
-  }
-  throw {message:"A imagem é grande demais. Tente uma menor."};
-}
-let modoArq=null;
-const pedir=m=>{modoArq=m;$("arq").value="";$("arq").click()};
-$("bFundo").onclick=()=>pedir("fundo");$("bImg").onclick=()=>pedir("logo");
-$("bSemFundo").onclick=()=>{L.fundoImg="";desenhar()};
-$("arq").onchange=async()=>{
-  const f=$("arq").files[0];if(!f)return;const fundo=modoArq==="fundo";
-  upMsg("Enviando imagem…",true);
-  try{
-    const {dados:d,w,h}=await processar(f,fundo?1600:800,fundo);
-    const id=novoId();await definir(`${B}/imagens/${id}`,{dados:d,w,h,criadoEm:Date.now()});
-    IMG.set(id,d);enviadas.add(id);
-    if(fundo){L.fundoImg=id}
-    else{const larg=22,alt=Math.min(70,Math.round(larg*(h/w)*(16/9)*10)/10);
-      const it={id:novoId(),tipo:"imagem",img:id,x:Math.round((100-larg)/2),y:Math.max(0,Math.round((100-alt)/2)),w:larg,h:alt,tam:4,cor:"#ffffff",alinha:"center",ajuste:"contain"};L.itens.push(it);sel=it.id}
-    desenhar();upMsg("Imagem enviada. Lembre de clicar em Salvar.",true);
-  }catch(e){upMsg(msgErro(e))}
-};
 await cartaoVideo($("cartaoVideo"),B);
 
 // --- salvar / restaurar ---
 $("salvar").onclick=async()=>{
   try{await atualizar(`locais/${loc}`,{tvLayout:L});
-    // apaga do banco as imagens que não são mais usadas
-    const usadas=imagensUsadas(L);
-    for(const id of new Set([...usadasInicio,...enviadas]))if(!usadas.has(id)){try{await apagar(`${B}/imagens/${id}`)}catch{}}
-    usadasInicio.clear();usadas.forEach(i=>usadasInicio.add(i));enviadas.clear();
     $("msg").innerHTML='<div class="ok-msg">Layout salvo. A TV atualiza sozinha.</div>'}
   catch(e){$("msg").innerHTML='<div class="erro"></div>';$("msg").firstChild.textContent=msgErro(e)}
 };

@@ -100,11 +100,6 @@ service cloud.firestore {
         allow get: if true;
         allow write: if recep(loc);
       }
-      // Imagens da TV (fundo/logo) em formato texto; só a administração envia, a TV lê pelo código.
-      match /imagens/{id} {
-        allow get: if true;
-        allow write: if admin(loc);
-      }
       match /terapias/{id}   { allow read: if membro(loc); allow write: if recep(loc); }
       match /terapeutas/{id} { allow read: if membro(loc); allow write: if recep(loc); }
 
