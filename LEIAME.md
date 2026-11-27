@@ -2,20 +2,13 @@
 
 Sistema genérico para chamar pessoas por uma TV e avisar profissionais no celular.
 
-## Como funciona
-A página inicial tem 3 caminhos: **Entrar em uma sala** (TV, só o código), **Entrar no meu local** (recepção, terapeutas e administrador: o sistema abre a tela certa para cada papel) e **Criar meu local**.
-
-- **Local**: cada espaço é um "local", com nome e um **código** (ex.: `QAP6-NNMP`). Os dados de um local ficam separados dos outros.
-- **📺 Painel (TV)**: digita só o código do local. Mostra e fala as chamadas.
-- **🧾 Recepção** e **🩺 Terapeuta**: entram com **nome do local + usuário + senha** (sem e-mail).
-- **⚙️ Administração** (botão no topo da Recepção, só para o administrador): código do local, criar/remover acessos da equipe, **redefinir senha** de qualquer pessoa e baixar backup.
-- **📺 Configurar a TV** (na Administração): um quadro 16:9 onde a dona arrasta, redimensiona e colore cada elemento (nome chamado, mensagem, caixas, textos, relógio, nome do local, últimas chamadas). A TV atualiza sozinha.
-- **Convite** (Administração → Convidar pessoa): a dona informa nome e onde a pessoa trabalha e recebe um link (botão **Copiar**). A pessoa abre o link, confirma o nome e **escolhe o próprio usuário e senha** (a administração nunca sabe a senha). O link vale **7 dias** e só funciona **uma vez**. Dá para cancelar convites pendentes e "Redefinir por convite". A criação com senha provisória continua disponível como alternativa.
-- **Instalar no celular**: depois de aceitar o convite (e na tela da terapeuta) há o cartão "Instalar no celular": Android (botão, pelo Chrome) e iPhone (Safari → Compartilhar → Adicionar à Tela de Início). É o próprio site instalado como aplicativo, sem loja.
-- **Arte da TV**: elementos com **ímã** (grudam nas bordas e no centro dos outros, com linhas-guia; segure Alt para mover sem ímã), botões de alinhar, cores e tamanhos. Não há envio de imagens, para não consumir o espaço gratuito do banco.
-- **Vídeo do YouTube na TV**: recepção ou administração colam um link (vídeo ou lista). Toca quando ninguém está sendo chamado; some durante a chamada (`Tempo da chamada` no editor, padrão 20 s) e volta depois. Alguns vídeos não permitem ser exibidos em outros sites.
-- **Cor do local** (Administração → Cor do local): pinta botões, títulos e destaques do site para toda a equipe e vira o fundo padrão da TV. O contraste das letras se ajusta sozinho em cores claras.
-- **Administrador**: quem cria o local. Entra com **e-mail + senha** (o e-mail serve para recuperar a senha por link).
+## Como funciona (sistema fechado, uso exclusivo de um único local)
+- **Início**: só duas entradas: **Painel da TV** e **Entrar**.
+- **📺 Painel da TV**: digita só o código do local. Mostra e fala as chamadas.
+- **🔑 Entrar** (recepção e terapeutas): **usuário + senha**. Administração: link "Sou o administrador" (e-mail + senha).
+- **Configuração única** (`criar.html`, sem link na tela inicial): cria o local e o administrador. Ao terminar, o sistema **tranca**: ninguém consegue criar outro local. Para reabrir, apague o documento `sistema/fechado` no console do Firebase.
+- **⚙️ Administração**: código do local, cor, configurar a TV, convidar pessoas (atalhos **Recepção 1** e **Recepção 2**), criar acesso com senha provisória, redefinir/remover acessos e baixar backup.
+- Terapeutas usam o **celular** (convite por link, aviso que vibra, instalar como app) e, se quiserem, também o computador: o mesmo usuário e senha funcionam em qualquer aparelho.
 
 ## Configuração única (Firebase, plano gratuito Spark)
 1. **Authentication → Vamos começar → Método de login → E-mail/senha → Ativar** (o login da equipe usa isso por baixo, sem e-mail de verdade).

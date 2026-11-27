@@ -1,11 +1,12 @@
 <!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="manifest" href="manifest.json"><meta name="theme-color" content="#1f7ae0"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><title>Criar meu local</title><link rel="stylesheet" href="style.css"></head>
+<link rel="manifest" href="manifest.json"><meta name="theme-color" content="#1f7ae0"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><title>Configuração inicial</title><link rel="stylesheet" href="style.css"></head>
 <body>
-<header><h1>Criar meu local</h1><a class="voltar" href="index.html">início</a></header>
+<header><h1>Configuração inicial</h1><a class="voltar" href="index.html">início</a></header>
 <main>
-  <div class="card" id="form">
-    <p>Você será o <b>administrador</b> do local: cadastra terapias, terapeutas e a equipe. A equipe entra com o <b>seu e-mail</b> (de administrador), um usuário e uma senha, sem precisar de e-mail própria. O nome do local pode ser qualquer um.</p>
+  <div class="card" id="fechado" hidden><h2>Cadastro fechado</h2><p>Este sistema já foi configurado e não aceita novos locais.</p><a href="index.html">Voltar ao início</a></div>
+  <div class="card" id="form" hidden>
+    <p>Configuração <b>única</b>: você será o <b>administrador</b> (cadastra terapias, terapeutas e cria os acessos da equipe). Depois de criar, o sistema <b>fecha</b> e ninguém mais consegue criar outro local.</p>
     <label>Nome do local</label><input id="local" placeholder="Nome do local" autocomplete="off">
     <label>Seu nome</label><input id="nome" autocomplete="name">
     <label>Seu e-mail (só para recuperar a senha)</label><input id="email" type="email" autocomplete="email">
@@ -22,16 +23,18 @@
 </main>
 <script type="module">
 import "./cor.js";
-import {criarConta,entrar,lote} from "./store.js";
-import {gerarCodigo,formatarCodigo,msgErro,chaveEmail} from "./sessao.js";
+import {criarConta,entrar,lote,obter} from "./store.js";
+import {gerarCodigo,formatarCodigo,msgErro,SLUG_UNICO} from "./sessao.js";
 const $=id=>document.getElementById(id);
+let trava=null;try{trava=await obter("sistema/fechado")}catch{}
+if(trava)$("fechado").hidden=false;else $("form").hidden=false;
 $("criar").onclick=async()=>{
   const local=$("local").value.trim(),nome=$("nome").value.trim(),email=$("email").value.trim(),senha=$("senha").value;
   $("msg").innerHTML="";
   if(!local||!nome||!email||!senha){$("msg").innerHTML='<div class="erro">Preencha todos os campos.</div>';return}
   $("criar").disabled=true;
   try{
-    const sl=chaveEmail(email);
+    const sl=SLUG_UNICO;
     let uid;
     try{uid=await criarConta(email,senha)}
     catch(e){if(/email-already-in-use/.test(e.code||"")){try{uid=await entrar(email,senha)}catch{throw e}}else throw e}
@@ -44,10 +47,11 @@ $("criar").onclick=async()=>{
           {path:`nomes/${sl}`,data:{loc:cod}},
           {path:`usuarios/${uid}`,data:{loc:cod,papel:"admin",nome,email,criadoEm:Date.now()}},
           {path:`locais/${cod}/privado/config`,data:{ntfy:gerarCodigo(14).toLowerCase()}},
+          {path:"sistema/fechado",data:{loc:cod,criadoEm:Date.now()}}, // tranca: depois disto ninguém cria outro local
         ]);ultimo=null;break;
       }catch(e){ultimo=e}
     }
-    if(ultimo)throw (/permission/.test(ultimo.code||"")?{message:"Não foi possível criar o local. Ou este e-mail já administra um local (use \"Entrar no meu local\"), ou as regras do Firestore ainda não foram publicadas."}:ultimo);
+    if(ultimo)throw (/permission/.test(ultimo.code||"")?{message:"Não foi possível criar. Se o sistema já foi configurado, o cadastro está fechado. Se não, confira se as regras do Firestore foram publicadas."}:ultimo);
     $("form").hidden=true;$("pronto").hidden=false;$("codigo").textContent=formatarCodigo(cod);
   }catch(e){$("msg").innerHTML='<div class="erro"></div>';$("msg").firstChild.textContent=msgErro(e);$("criar").disabled=false}
 };

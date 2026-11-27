@@ -6,10 +6,9 @@
 <main>
   <div id="modo"></div>
   <div class="card" id="fEquipe">
-    <label>E-mail do administrador do local <small style="color:var(--mut)">(o aparelho lembra depois da primeira vez)</small></label><input id="local" type="email" autocomplete="off" placeholder="e-mail de quem criou o local">
     <label>Usuário</label><input id="usuario" autocomplete="username" autocapitalize="none">
     <label>Senha</label><input id="senha" type="password" autocomplete="current-password">
-    <p style="color:var(--mut);font-size:.85rem;margin:10px 0 0">Esqueceu a senha? Peça ao administrador do local para redefinir.</p>
+    <p style="color:var(--mut);font-size:.85rem;margin:10px 0 0">Esqueceu a senha? Peça à administração para redefinir.</p>
     <div class="msg"></div>
     <div class="row" style="margin-top:12px"><button class="go">Entrar</button></div>
     <p style="margin:14px 0 0"><a href="#" id="irAdmin" class="voltar">Sou o administrador (entrar com e-mail)</a></p>
@@ -19,33 +18,29 @@
     <label>Senha</label><input id="senhaA" type="password" autocomplete="current-password">
     <div class="msg"></div>
     <div class="row" style="margin-top:12px"><button class="go">Entrar</button><button class="ghost" id="esqueci">Esqueci a senha</button></div>
-    <p style="margin:14px 0 0"><a href="#" id="irEquipe" class="voltar">Voltar (entrar com nome do local e usuário)</a></p>
+    <p style="margin:14px 0 0"><a href="#" id="irEquipe" class="voltar">Voltar (entrar com usuário)</a></p>
   </div>
-  <p style="text-align:center"><a class="voltar" href="criar.html">Ainda não tem um local? Criar meu local</a></p>
 </main>
 <script type="module">
 import "./cor.js";
-import {entrar,obter,recuperarSenha,onUser,MODO} from "./store.js";
-import {destino,msgErro,slug,chaveEmail,chaveAcesso,emailEquipe} from "./sessao.js";
 import "./pwa.js";
+import {entrar,obter,recuperarSenha,onUser,MODO} from "./store.js";
+import {destino,msgErro,slug,chaveAcesso,emailEquipe,SLUG_UNICO} from "./sessao.js";
 const $=id=>document.getElementById(id);
-try{$("local").value=localStorage.getItem("painelEmailLocal")||""}catch{}
 if(MODO==="local")$("modo").innerHTML='<div class="aviso">⚠️ Modo teste (sem Firebase).</div>';
 const msg=(f,t,ok)=>{const m=$(f).querySelector(".msg");m.innerHTML=`<div class="${ok?"ok-msg":"erro"}"></div>`;m.firstChild.textContent=t};
-async function seguir(f,uid){const p=await obter("usuarios/"+uid);if(!p){msg(f,"Esta conta não está ligada a nenhum local. Peça ao administrador.");return}location.replace(destino(p.papel))}
+async function seguir(f,uid){const p=await obter("usuarios/"+uid);if(!p){msg(f,"Esta conta não está ligada ao sistema. Peça à administração.");return}location.replace(destino(p.papel))}
 let auto=true;onUser(u=>{if(auto&&u){auto=false;seguir("fEquipe",u.uid)}auto=false});
 $("irAdmin").onclick=e=>{e.preventDefault();$("fEquipe").hidden=true;$("fAdmin").hidden=false};
 $("irEquipe").onclick=e=>{e.preventDefault();$("fAdmin").hidden=true;$("fEquipe").hidden=false};
 async function loginEquipe(){
-  const sl=chaveEmail($("local").value),us=slug($("usuario").value),senha=$("senha").value;
-  if(!sl||!us||!senha){msg("fEquipe","Preencha o e-mail do administrador, o usuário e a senha.");return}
+  const us=slug($("usuario").value),senha=$("senha").value;
+  if(!us||!senha){msg("fEquipe","Preencha o usuário e a senha.");return}
   try{
-    const chave=chaveAcesso(us,sl);
+    const chave=chaveAcesso(us,SLUG_UNICO);
     const ac=await obter("acessos/"+chave);
     if(!ac)throw {code:"auth/invalid-credential"};
-    const uid=await entrar(emailEquipe(chave,ac.v||1),senha);
-    try{localStorage.setItem("painelEmailLocal",$("local").value.trim())}catch{}
-    seguir("fEquipe",uid);
+    seguir("fEquipe",await entrar(emailEquipe(chave,ac.v||1),senha));
   }catch(e){msg("fEquipe",msgErro(e))}
 }
 async function loginAdmin(){

@@ -24,6 +24,8 @@ export const slug = (s) => (s || "").normalize("NFD").replace(/[\u0300-\u036f]/g
 // Identidade do local = e-mail do administrador (codificado de forma reversível, sem pontos).
 export const chaveEmail = (email) => (email || "").trim().toLowerCase().replace(/[^a-z0-9]/g, (c) => "_" + c.charCodeAt(0).toString(16));
 // Funcionários não têm e-mail: o login vira um e-mail interno (nunca recebe mensagens).
+// Sistema fechado: existe um único local, então o "local" do login da equipe é fixo.
+export const SLUG_UNICO = "principal";
 export const chaveAcesso = (usuario, slugLocal) => `${slug(usuario)}.${slugLocal}`;
 export const emailEquipe = (chave, v) => `${chave}.v${v}@painel-chamadas.invalid`;
 export const limparCodigo = (c) => (c || "").toUpperCase().replace(/[^A-Z0-9]/g, "");

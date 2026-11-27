@@ -78,7 +78,7 @@ function localImpl() {
     async definir(p, d) { const db = J(KEY); db[p] = d; gravar(db); },
     async atualizar(p, d) { const db = J(KEY); if (db[p]) { db[p] = { ...db[p], ...d }; gravar(db); } },
     async apagar(p) { const db = J(KEY); delete db[p]; gravar(db); },
-    async lote(ops) { const db = J(KEY); if (ops.some((o) => /^(locais\/[^/]+|nomes\/[^/]+)$/.test(o.path) && db[o.path])) throw erro("permission-denied"); ops.forEach((o) => (db[o.path] = o.merge ? { ...(db[o.path] || {}), ...o.data } : o.data)); gravar(db); },
+    async lote(ops) { const db = J(KEY); if (ops.some((o) => /^(locais\/[^/]+|nomes\/[^/]+|sistema\/[^/]+)$/.test(o.path) && db[o.path])) throw erro("permission-denied"); ops.forEach((o) => (db[o.path] = o.merge ? { ...(db[o.path] || {}), ...o.data } : o.data)); gravar(db); },
   };
 }
 

@@ -27,6 +27,7 @@
   <div class="card">
     <h2>Convidar pessoa</h2>
     <p style="margin:0 0 6px;color:var(--mut)">Informe o nome e onde a pessoa trabalha. Você recebe um link para mandar a ela. Ela confirma o nome e <b>escolhe o próprio usuário e senha</b>: só ela saberá a senha. O link vale por 7 dias e só funciona uma vez.</p>
+    <div class="row" style="margin-bottom:6px"><button class="ghost" id="atR1">Recepção 1</button><button class="ghost" id="atR2">Recepção 2</button></div>
     <label>Nome da pessoa</label><input id="cvNome" autocomplete="off">
     <label>Onde ela trabalha</label><select id="cvPapel"><option value="recepcao">Recepção</option><option value="terapeuta">Terapia</option></select>
     <div id="cvTerBox" hidden><label>Qual terapia</label><select id="cvTerapia"></select></div>
@@ -98,6 +99,10 @@ $("corPadrao").onclick=async()=>{try{await atualizar(`locais/${loc}`,{cor:""});a
 // ---------- convites ----------
 const BASE=location.href.replace(/[^/]*([?#].*)?$/,"");
 const SETE_DIAS=7*24*60*60*1000;
+const atalho=n=>{$("cvNome").value=n;$("cvPapel").value="recepcao";$("cvTerBox").hidden=true;$("cvNome").focus()};
+$("atR1").onclick=()=>atalho("Recepção 1");$("atR2").onclick=()=>atalho("Recepção 2");
+// garante que o sistema esteja trancado (caso o local tenha sido criado antes da trava existir)
+try{if(!(await obter("sistema/fechado")))await definir("sistema/fechado",{loc,criadoEm:Date.now()})}catch{}
 $("cvPapel").onchange=()=>$("cvTerBox").hidden=$("cvPapel").value!=="terapeuta";
 const cmsg=(t,ok)=>{$("cvMsg").innerHTML=`<div class="${ok?"ok-msg":"erro"}"></div>`;$("cvMsg").firstChild.textContent=t};
 async function criarConvite({nome,papel,terapeutaId}){

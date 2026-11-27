@@ -80,11 +80,23 @@ service cloud.firestore {
       allow delete: if logado() && admin(resource.data.loc);
     }
 
+    // Trava: o primeiro local cria este documento junto; depois dele ninguém cria outro local.
+    // (Para reabrir o cadastro, o dono apaga este documento manualmente no console do Firebase.)
+    match /sistema/{doc} {
+      allow get: if true;
+      allow create: if logado() && doc == 'fechado'
+        && request.resource.data.keys().hasOnly(['loc', 'criadoEm'])
+        && (admin(request.resource.data.loc)
+            || (!exists(/databases/$(database)/documents/locais/$(request.resource.data.loc))
+                && getAfter(/databases/$(database)/documents/locais/$(request.resource.data.loc)).data.donoUid == request.auth.uid));
+    }
+
     match /locais/{loc} {
       // A TV lê o nome do local só por saber o código (não é possível listar locais).
       allow get: if true;
       allow list: if false;
-      allow create: if logado() && request.resource.data.donoUid == request.auth.uid;
+      allow create: if logado() && request.resource.data.donoUid == request.auth.uid
+        && !exists(/databases/$(database)/documents/sistema/fechado);
       allow update: if admin(loc) && request.resource.data.slug == resource.data.slug
                     && request.resource.data.donoUid == resource.data.donoUid;
 
