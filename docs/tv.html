@@ -19,13 +19,21 @@ body{margin:0;height:100vh;display:flex;flex-direction:column;font-family:system
 #codigoTela input{font-size:7vh;padding:1.5vh 2vw;width:min(80vw,40ch);text-align:center;letter-spacing:.2em;text-transform:uppercase;border-radius:2vh;border:0}
 #codigoTela button{font-size:5vh;padding:2vh 5vw;border:0;border-radius:2vh;background:#1f7ae0;color:#fff;font-weight:700}
 #codigoTela .e{color:#ff9d9d;font-size:3.5vh;min-height:4vh}
+#teclado{display:grid;grid-template-columns:repeat(8,1fr);gap:1.2vh;width:min(92vw,110vh)}
+#teclado button{font-size:4.6vh;padding:1.6vh 0;border:0;border-radius:1.4vh;background:#1b3a5c;color:#fff;font-weight:700}
+#teclado button:focus,#entrarCod:focus,#apagar:focus{outline:.7vh solid #ffd666;outline-offset:.3vh;background:#2a5d92}
+#teclado .larga{grid-column:span 4;background:#1f7ae0}
+#teclado .larga.apaga{background:#8a3a3a}
 #trocar{position:fixed;right:1vw;bottom:1vh;background:none;border:0;color:#fff;opacity:.25;font-size:2.2vh}
 #ativar{position:fixed;inset:0;background:#0b2239f2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3vh;font-size:5vh;text-align:center;z-index:9}
 #ativar button{font-size:5vh;padding:2vh 5vw;border:0;border-radius:2vh;background:#1f7ae0;color:#fff;font-weight:700}
 #ativar small{font-size:3vh;opacity:.7;max-width:70vw}
 </style></head>
 <body>
-<div id="codigoTela"><div>📺 Digite o <b>código do local</b></div><input id="cod" maxlength="9" autocomplete="off" placeholder="XXXX-XXXX"><div class="e" id="err"></div><button id="entrarCod">ENTRAR</button><small style="font-size:3vh;opacity:.6">O administrador vê o código na tela da recepção.</small></div>
+<div id="codigoTela"><div style="font-size:4vh">📺 Digite o <b>código do local</b> com o controle</div>
+<input id="cod" readonly placeholder="XXXX-XXXX" tabindex="-1"><div class="e" id="err"></div>
+<div id="teclado"></div>
+</div>
 <div id="ativar" hidden><div>🔊 Toque em <b>OK</b> no controle para ativar o som</div><button id="btn" autofocus>ATIVAR SOM</button><small>O navegador exige um clique antes de poder falar. Só precisa fazer isso uma vez ao abrir a página.</small></div>
 <div class="top"><span id="localNome"></span><span id="relogio"></span></div>
 <div class="main"><div id="atual" class="espera">Aguardando chamadas…</div></div>
@@ -80,11 +88,40 @@ async function tentar(c){
     localStorage.setItem("painelCodigo",c);iniciarPainel(c,l);return true}
   catch{$("err").textContent="Sem conexão. Tente de novo.";return false}
 }
-$("entrarCod").onclick=()=>tentar($("cod").value);
-$("cod").onkeydown=e=>e.key==="Enter"&&$("entrarCod").click();
+let digitado="";
+const ALF="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+function mostrar(){$("cod").value=formatarCodigo(digitado)}
+function tecla(c){if(digitado.length<8){digitado+=c;mostrar()}}
+function apagar(){digitado=digitado.slice(0,-1);mostrar()}
+const tc=$("teclado");
+[...ALF].forEach((c,i)=>{const b=document.createElement("button");b.textContent=c;b.onclick=()=>tecla(c);if(i===0)b.id="primeira";tc.append(b)});
+const bA=document.createElement("button");bA.id="apagar";bA.className="larga apaga";bA.textContent="⌫ APAGAR";bA.onclick=apagar;
+const bE=document.createElement("button");bE.id="entrarCod";bE.className="larga";bE.textContent="ENTRAR";bE.onclick=()=>tentar(digitado);
+tc.append(bA,bE);
+// Navegação por setas (controle remoto), mesmo em navegadores sem navegação espacial
+const teclas=[...tc.children];
+function mover(e){
+  const i=teclas.indexOf(document.activeElement);if(i<0)return false;
+  let n=i;const k=e.key;
+  if(k==="ArrowRight")n=i<31?i+1:(i===32?33:i);
+  else if(k==="ArrowLeft")n=i<=31?Math.max(0,i-1):(i===33?32:i);
+  else if(k==="ArrowDown")n=i<24?i+8:(i<32?(i%8<4?32:33):i);
+  else if(k==="ArrowUp")n=i<8?i:(i<32?i-8:(i===32?27:28));
+  else return false;
+  teclas[n].focus();e.preventDefault();return true;
+}
+// teclado físico (computador) também funciona
+document.addEventListener("keydown",e=>{
+  if($("codigoTela").hidden)return;
+  if(mover(e))return;
+  const k=e.key.toUpperCase();
+  if(k==="BACKSPACE"){apagar();e.preventDefault()}
+  else if(e.key==="Enter"&&document.activeElement===document.body){tentar(digitado)}
+  else if(k.length===1&&ALF.includes(k)&&!e.ctrlKey&&!e.metaKey){tecla(k)}
+});
 $("trocar").onclick=()=>{localStorage.removeItem("painelCodigo");location.reload()};
 const salvo=localStorage.getItem("painelCodigo");
-if(salvo){$("cod").value=formatarCodigo(salvo);tentar(salvo)}else $("cod").focus();
+if(salvo){digitado=salvo;mostrar();tentar(salvo)}else $("primeira").focus();
 
 function tratar(lista){
   const hoje=new Date().setHours(0,0,0,0);
