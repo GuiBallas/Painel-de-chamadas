@@ -5,6 +5,7 @@
 <header id="topo"></header>
 <main>
   <div id="modo"></div>
+  <div class="card" id="escolhaLivre" hidden><h2>Quem é você?</h2><select id="qSel"></select><div class="row" style="margin-top:12px"><button id="qOk">Entrar</button></div><p style="color:var(--mut);margin:10px 0 0;font-size:.85rem">Modo de teste: escolha a terapeuta. As terapeutas são cadastradas na Recepção.</p></div>
   <div class="card" id="semLink" hidden><h2>Falta ligar o seu acesso</h2><p>O administrador precisa escolher qual terapeuta cadastrada é você, em <b>Equipe e acessos</b>.</p></div>
   <div id="painel" hidden>
     <div class="card">
@@ -20,8 +21,8 @@
   <div id="extras"></div>
 </main>
 <script type="module">
-import {ouvir,obter,atualizar,MODO,inicioDoDia} from "./store.js";
-import {exigir,topo,cartaoSenha,porHorario,infoCrianca} from "./sessao.js";
+import {ouvir,obter,listar,atualizar,MODO,inicioDoDia} from "./store.js";
+import {exigir,topo,cartaoSenha,porHorario,infoCrianca,LIVRE} from "./sessao.js";
 import {cartaoInstalar} from "./pwa.js";
 const $=id=>document.getElementById(id);
 const perfil=await exigir(["terapeuta"]);
@@ -29,9 +30,16 @@ topo(perfil,"Terapeuta");
 if(MODO==="local")$("modo").innerHTML='<div class="aviso">⚠️ Modo teste (sem Firebase): só neste navegador.</div>';
 const B=`locais/${perfil.loc}`,meu=perfil.terapeutaId;
 cartaoSenha($("extras"));
+if(LIVRE&&meu){const tr=document.createElement("p");tr.style.textAlign="center";tr.innerHTML='<a href="#" class="voltar">Trocar de terapeuta</a>';tr.firstChild.onclick=e=>{e.preventDefault();localStorage.removeItem("livreTerapeuta");location.reload()};$("extras").append(tr)}
 cartaoInstalar($("extras"));
 let vistos=new Map(),primeira=true,reg=null,beepCtx=null,ultima=[];
-if(!meu){$("semLink").hidden=false}
+if(!meu&&LIVRE){
+  const lista=(await listar(`${B}/terapeutas`)).sort((a,b)=>a.nome.localeCompare(b.nome));
+  $("qSel").innerHTML=lista.length?lista.map(x=>`<option value="${x.id}">${x.nome.replace(/</g,"&lt;")}</option>`).join(""):'<option value="">(cadastre terapeutas na Recepção)</option>';
+  $("qOk").onclick=()=>{if($("qSel").value){localStorage.setItem("livreTerapeuta",$("qSel").value);location.reload()}};
+  $("escolhaLivre").hidden=false;
+}
+else if(!meu){$("semLink").hidden=false}
 else{
   $("painel").hidden=false;
   const privado=await obter(`${B}/privado/config`);

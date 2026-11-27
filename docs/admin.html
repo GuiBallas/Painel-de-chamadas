@@ -24,7 +24,7 @@
     <div class="codigo" id="codigoLocal"></div>
     <p style="margin:12px 0 0;color:var(--mut)">A equipe entra com o e-mail do administrador: <b id="nomeLocal"></b></p>
   </div>
-  <div class="card">
+  <div class="card" id="cardConvites">
     <h2>Convidar pessoa</h2>
     <p style="margin:0 0 6px;color:var(--mut)">Informe o nome e onde a pessoa trabalha. Você recebe um link para mandar a ela. Ela confirma o nome e <b>escolhe o próprio usuário e senha</b>: só ela saberá a senha. O link vale por 7 dias e só funciona uma vez.</p>
     <div class="row" style="margin-bottom:6px"><button class="ghost" id="atR1">Recepção 1</button><button class="ghost" id="atR2">Recepção 2</button></div>
@@ -36,7 +36,7 @@
     <div id="cvLink" style="margin-top:12px"></div>
     <div id="cvPendentes" style="margin-top:12px"></div>
   </div>
-  <div class="card">
+  <div class="card" id="cardEquipe">
     <h2>Equipe e acessos</h2>
     <p style="margin:0 0 6px;color:var(--mut)">Outra forma: você mesma cria o usuário e uma senha provisória e passa para a pessoa. (O convite acima é mais seguro: você não fica sabendo a senha.)</p>
     <label>Nome da pessoa</label><input id="eqNome">
@@ -58,11 +58,12 @@
 <script type="module">
 import {ouvir,listar,obter,definir,criar,apagar,atualizar,criarContaEquipe,inicioDoDia} from "./store.js";
 import {aplicarCor,PADRAO_COR,hexOk} from "./cor.js";
-import {exigir,topo,formatarCodigo,msgErro,slug,chaveAcesso,emailEquipe,cartaoSenha,porHorario,infoCrianca,gerarCodigo,grupoCopiar} from "./sessao.js";
+import {LIVRE,exigir,topo,formatarCodigo,msgErro,slug,chaveAcesso,emailEquipe,cartaoSenha,porHorario,infoCrianca,gerarCodigo,grupoCopiar} from "./sessao.js";
 const $=id=>document.getElementById(id);
 const perfil=await exigir(["admin"]);
 topo(perfil,"Administração");
 const loc=perfil.loc,B=`locais/${loc}`,sl=perfil.local.slug;
+if(LIVRE){$("cardConvites").hidden=true;$("cardEquipe").hidden=true}
 $("codigoLocal").textContent=formatarCodigo(loc);$("nomeLocal").textContent=perfil.email;
 let ters=[],hoje=[],terapias=[];
 const esc=s=>String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;");
@@ -102,7 +103,7 @@ const SETE_DIAS=7*24*60*60*1000;
 const atalho=n=>{$("cvNome").value=n;$("cvPapel").value="recepcao";$("cvTerBox").hidden=true;$("cvNome").focus()};
 $("atR1").onclick=()=>atalho("Recepção 1");$("atR2").onclick=()=>atalho("Recepção 2");
 // garante que o sistema esteja trancado (caso o local tenha sido criado antes da trava existir)
-try{if(!(await obter("sistema/fechado")))await definir("sistema/fechado",{loc,criadoEm:Date.now()})}catch{}
+if(!LIVRE){try{if(!(await obter("sistema/fechado")))await definir("sistema/fechado",{loc,criadoEm:Date.now()})}catch{}}
 $("cvPapel").onchange=()=>$("cvTerBox").hidden=$("cvPapel").value!=="terapeuta";
 const cmsg=(t,ok)=>{$("cvMsg").innerHTML=`<div class="${ok?"ok-msg":"erro"}"></div>`;$("cvMsg").firstChild.textContent=t};
 async function criarConvite({nome,papel,terapeutaId}){
@@ -127,7 +128,7 @@ $("cvGerar").onclick=async()=>{
   }catch(e){cmsg(msgErro(e))}
   $("cvGerar").disabled=false;
 };
-ouvir("convites",l=>{
+LIVRE||ouvir("convites",l=>{
   const box=$("cvPendentes");box.innerHTML="";
   const pend=l.filter(c=>!c.usado&&c.expiraEm>Date.now()).sort((a,b)=>b.criadoEm-a.criadoEm);
   if(!pend.length)return;
@@ -162,7 +163,7 @@ $("eqAdd").onclick=async()=>{
 };
 
 let equipe=[];
-ouvir("usuarios",l=>{equipe=l;desenharEquipe()},["loc","==",loc]);
+LIVRE||ouvir("usuarios",l=>{equipe=l;desenharEquipe()},["loc","==",loc]);
 function desenharEquipe(){
   const box=$("listaEquipe");box.innerHTML="";
   const nomes={admin:"Administrador",recepcao:"Recepção",terapeuta:"Terapeuta"};

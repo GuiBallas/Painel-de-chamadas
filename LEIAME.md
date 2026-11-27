@@ -2,6 +2,10 @@
 
 Sistema genérico para chamar pessoas por uma TV e avisar profissionais no celular.
 
+## 🧪 Modo livre (teste)
+`ACESSO_LIVRE = true` em `docs/config.js` (padrão atual): **sem login e sem código**. A tela inicial abre direto TV, Recepção, Terapeuta e Administração, todos usando um local de teste (`demo`). Requer o bloco `locais/demo` nas regras do Firestore (já está em `firestore.rules`). Os dados do local de teste são abertos a quem tiver o link: use só para experimentar.
+Para voltar ao modo **com senha**: troque para `false` em `docs/config.js` e apague o bloco `match /locais/demo` das regras. Todo o código de login, convites, trava e configuração única continua no projeto, só desligado.
+
 ## Como funciona (sistema fechado, uso exclusivo de um único local)
 - **Início**: só duas entradas: **Painel da TV** e **Entrar**.
 - **📺 Painel da TV**: digita só o código do local. Mostra e fala as chamadas.

@@ -91,6 +91,12 @@ service cloud.firestore {
                 && getAfter(/databases/$(database)/documents/locais/$(request.resource.data.loc)).data.donoUid == request.auth.uid));
     }
 
+    // MODO LIVRE (teste): o local "demo" é aberto, sem login. Apague este bloco ao usar o sistema com senha.
+    match /locais/demo {
+      allow read, write: if true;
+      match /{tudo=**} { allow read, write: if true; }
+    }
+
     match /locais/{loc} {
       // A TV lê o nome do local só por saber o código (não é possível listar locais).
       allow get: if true;

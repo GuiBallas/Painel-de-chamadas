@@ -1,5 +1,6 @@
 // Ajudantes de sessão: exige login, descobre o local do usuário, monta o topo.
 import { onUser, obter, sair, trocarSenha, definir } from "./store.js";
+import { ACESSO_LIVRE } from "./config.js";
 import { parseYT } from "./yt.js";
 import { aplicarCor } from "./cor.js";
 
@@ -47,7 +48,23 @@ export function msgErro(e) {
 const primeiroUsuario = () => new Promise((res) => { let ok = false; onUser((u) => { if (!ok) { ok = true; res(u); } }); });
 const parar = () => new Promise(() => {});
 
+export const LIVRE = ACESSO_LIVRE;
+// Modo livre: cria (se preciso) o local de teste "demo", sem login.
+export async function garantirLocalLivre() {
+  let l = await obter("locais/demo");
+  if (!l) { try { await definir("locais/demo", { nome: "Teste", slug: SLUG_UNICO, donoUid: "livre", criadoEm: Date.now() }); } catch {} }
+  if (!(await obter("locais/demo/privado/config"))) { try { await definir("locais/demo/privado/config", { ntfy: gerarCodigo(14).toLowerCase() }); } catch {} }
+  l = await obter("locais/demo");
+  return l || { id: "demo", nome: "Teste" };
+}
+
 export async function exigir(papeis) {
+  if (ACESSO_LIVRE) {
+    const local = await garantirLocalLivre();
+    aplicarCor(local.cor);
+    let terapeutaId = ""; try { terapeutaId = localStorage.getItem("livreTerapeuta") || ""; } catch {}
+    return { uid: "livre", email: "modo livre", loc: "demo", papel: papeis.includes("admin") ? "admin" : papeis[0], nome: "Teste", terapeutaId, local };
+  }
   const u = await primeiroUsuario();
   if (!u) { location.replace("entrar.html"); return parar(); }
   const perfil = await obter("usuarios/" + u.uid);
@@ -64,14 +81,16 @@ export async function exigir(papeis) {
 
 export function topo(perfil, titulo) {
   const h = document.getElementById("topo");
-  h.innerHTML = '<div><h1></h1><small></small></div><button class="ghost" id="sair">Sair</button>';
+  h.innerHTML = '<div><h1></h1><small></small></div>' + (ACESSO_LIVRE ? '<a class="voltar" href="index.html">← início</a>' : '<button class="ghost" id="sair">Sair</button>');
   h.querySelector("h1").textContent = titulo;
   h.querySelector("small").textContent = `${perfil.local.nome} · ${perfil.nome || perfil.email}`;
-  h.querySelector("#sair").onclick = async () => { await sair(); location.replace("index.html"); };
+  const sairBtn = h.querySelector("#sair");
+  if (sairBtn) sairBtn.onclick = async () => { await sair(); location.replace("index.html"); };
 }
 
 // Cartão "Trocar minha senha" (todas as telas logadas)
 export function cartaoSenha(onde) {
+  if (ACESSO_LIVRE) return;
   const d = document.createElement("div");
   d.className = "card";
   d.innerHTML = '<h2>Trocar minha senha</h2><div class="row"><input type="password" placeholder="Nova senha (mín. 6)" autocomplete="new-password"><button>Trocar</button></div><div class="m"></div>';

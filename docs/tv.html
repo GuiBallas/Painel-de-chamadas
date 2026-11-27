@@ -22,7 +22,7 @@ body{margin:0;height:100vh;font-family:system-ui,Segoe UI,Roboto,sans-serif;back
 #ativar small{font-size:3vh;opacity:.7;max-width:70vw}
 </style></head>
 <body>
-<div id="codigoTela"><div style="font-size:4vh">📺 Digite o <b>código do local</b> com o controle</div>
+<div id="codigoTela" hidden><div style="font-size:4vh">📺 Digite o <b>código do local</b> com o controle</div>
 <input id="cod" readonly placeholder="XXXX-XXXX" tabindex="-1"><div class="e" id="err"></div>
 <div id="teclado"></div>
 </div>
@@ -35,7 +35,7 @@ import {PADRAO,copiar,ajustar,desenharTudo,atualizarDados} from "./tvlayout.js";
 import {parseYT,carregarYT,opcoesPlayer} from "./yt.js";
 import {escurecer,hexOk} from "./cor.js";
 import {padraoDoLocal} from "./tvlayout.js";
-import {limparCodigo,formatarCodigo} from "./sessao.js";
+import {limparCodigo,formatarCodigo,LIVRE,garantirLocalLivre} from "./sessao.js";
 const $=id=>document.getElementById(id);
 // ---- quadro da TV (layout definido pela administração) ----
 let layout=copiar(PADRAO);
@@ -150,7 +150,9 @@ document.addEventListener("keydown",e=>{
 });
 $("trocar").onclick=()=>{localStorage.removeItem("painelCodigo");location.reload()};
 const salvo=localStorage.getItem("painelCodigo");
-if(salvo){digitado=salvo;mostrar();tentar(salvo)}else $("primeira").focus();
+if(!LIVRE)$("codigoTela").hidden=false;
+if(LIVRE){$("trocar").hidden=true;garantirLocalLivre().then(l=>iniciarPainel("demo",l))}
+else if(salvo){digitado=salvo;mostrar();tentar(salvo)}else $("primeira").focus();
 
 function tratar(lista){
   const hoje=new Date().setHours(0,0,0,0);
