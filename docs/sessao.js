@@ -1,8 +1,8 @@
 // Ajudantes de sessão: exige login, descobre o local do usuário, monta o topo.
-import { onUser, obter, sair, trocarSenha, definir } from "./store.js?v=20261127171701";
-import { ACESSO_LIVRE } from "./config.js?v=20261127171701";
-import { parseYT } from "./yt.js?v=20261127171701";
-import { aplicarCor } from "./cor.js?v=20261127171701";
+import { onUser, obter, sair, trocarSenha, definir } from "./store.js?v=20261127172309";
+import { ACESSO_LIVRE } from "./config.js?v=20261127172309";
+import { parseYT } from "./yt.js?v=20261127172309";
+import { aplicarCor } from "./cor.js?v=20261127172309";
 
 export const destino = (papel) => (papel === "terapeuta" ? "terapeuta.html" : papel === "admin" ? "admin.html" : "recepcao.html");
 export const hhmm = (ts) => new Date(ts).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });

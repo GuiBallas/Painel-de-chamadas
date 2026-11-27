@@ -33,7 +33,7 @@ export const PADRAO = {
   ],
 };
 // Layout inicial do local: fundo escuro na cor escolhida pela administração (se houver)
-import { escurecer, hexOk } from "./cor.js?v=20261127171701";
+import { escurecer, hexOk } from "./cor.js?v=20261127172309";
 export const padraoDoLocal = () => JSON.parse(JSON.stringify(PADRAO));
 // Cor de fundo "automática": tom escuro da cor do local, ou o azul-escuro padrão
 export const fundoAuto = (local) => (local && hexOk(local.cor) ? escurecer(local.cor) : "#0b2239");

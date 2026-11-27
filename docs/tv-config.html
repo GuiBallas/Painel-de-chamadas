@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="manifest" href="manifest.json?v=20261127171701"><meta name="theme-color" content="#1f7ae0"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><title>Configurar a TV</title><link rel="stylesheet" href="style.css?v=20261127171701">
+<link rel="manifest" href="manifest.json?v=20261127172309"><meta name="theme-color" content="#1f7ae0"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><title>Configurar a TV</title><link rel="stylesheet" href="style.css?v=20261127172309">
 <style>
 main.larga{max-width:1100px}
 #moldura{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:10px;margin-bottom:16px}
@@ -51,9 +51,9 @@ input[type=range]{padding:0}
   </div>
 </main>
 <script type="module">
-import {atualizar} from "./store.js?v=20261127171701";
-import {exigir,topo,msgErro,cartaoVideo} from "./sessao.js?v=20261127171701";
-import {TIPOS,NOVO,PADRAO,padraoDoLocal,fundoAuto,copiar,novoId,aplicar,preencher,ajustar,desenharTudo} from "./tvlayout.js?v=20261127171701";
+import {atualizar} from "./store.js?v=20261127172309";
+import {exigir,topo,msgErro,cartaoVideo} from "./sessao.js?v=20261127172309";
+import {TIPOS,NOVO,PADRAO,padraoDoLocal,fundoAuto,copiar,novoId,aplicar,preencher,ajustar,desenharTudo} from "./tvlayout.js?v=20261127172309";
 const $=id=>document.getElementById(id);
 const perfil=await exigir(["admin"]);
 topo(perfil,"Configurar a TV");

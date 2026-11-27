@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="manifest" href="manifest.json?v=20261127171701"><meta name="theme-color" content="#1f7ae0"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><title>TV - Chamadas</title>
-<link rel="stylesheet" href="style.css?v=20261127171701">
+<link rel="manifest" href="manifest.json?v=20261127172309"><meta name="theme-color" content="#1f7ae0"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><title>TV - Chamadas</title>
+<link rel="stylesheet" href="style.css?v=20261127172309">
 <style>
 [hidden]{display:none!important}
 *{box-sizing:border-box}
@@ -17,25 +17,35 @@ body{margin:0;height:100vh;font-family:system-ui,Segoe UI,Roboto,sans-serif;back
 #teclado .larga{grid-column:span 4;background:#1f7ae0}
 #teclado .larga.apaga{background:#8a3a3a}
 #trocar{position:fixed;right:1vw;bottom:1vh;background:none;border:0;color:#fff;opacity:.25;font-size:2.2vh}
-#ativar{position:fixed;inset:0;background:#0b2239f2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3vh;font-size:5vh;text-align:center;z-index:9}
-#ativar button{font-size:5vh;padding:2vh 5vw;border:0;border-radius:2vh;background:#1f7ae0;color:#fff;font-weight:700}
-#ativar small{font-size:3vh;opacity:.7;max-width:70vw}
+#ativar{position:fixed;left:0;right:0;bottom:0;background:#000d;display:flex;align-items:center;justify-content:center;gap:2vw;font-size:3vh;padding:1.6vh 2vw;text-align:center;z-index:9}
+#ativar button{font-size:3.4vh;padding:1.2vh 3vw;border:0;border-radius:1.4vh;background:#1f7ae0;color:#fff;font-weight:700}
+#ativar button:focus{outline:.6vh solid #ffd666}
+#ativar small{font-size:2.2vh;opacity:.7}
+#estado{position:fixed;left:1vw;bottom:1vh;font-size:1.8vh;color:#fff;opacity:.35;z-index:8;font-family:system-ui,sans-serif}
+#semSuporte{position:fixed;inset:0;background:#0b2239;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:5vw;font:4vh system-ui,sans-serif;z-index:100}
 </style></head>
 <body>
 <div id="codigoTela" hidden><div style="font-size:4vh">📺 Digite o <b>código do local</b> com o controle</div>
 <input id="cod" readonly placeholder="XXXX-XXXX" tabindex="-1"><div class="e" id="err"></div>
 <div id="teclado"></div>
 </div>
-<div id="ativar" hidden><div>🔊 Toque em <b>OK</b> no controle para ativar o som</div><button id="btn" autofocus>ATIVAR SOM</button><small>O navegador exige um clique antes de poder falar. Só precisa fazer isso uma vez ao abrir a página.</small></div>
+<div id="ativar" hidden><div>🔊 Aperte <b>OK</b> no controle para ativar o som</div><button id="btn" autofocus>ATIVAR SOM</button><small>(as chamadas já aparecem na tela; o som precisa deste clique)</small></div>
+<div id="estado"></div>
+<script>
+// Script "clássico": roda até em navegador antigo. Se o painel não iniciar em 12 s, mostra o motivo em vez de ficar parado.
+setTimeout(function(){ if(!window.__tvOk){ var d=document.createElement("div"); d.id="semSuporte";
+  d.innerHTML="<b>Não foi possível abrir o painel neste navegador.</b><p style='font-size:3vh;opacity:.85;max-width:80vw'>O navegador desta TV pode ser antigo demais, ou a internet caiu. Tente atualizar a página. Se continuar, use outro navegador (ex.: Chrome) ou um aparelho como Chromecast / Fire TV Stick ligado à TV.</p><p style='font-size:2.2vh;opacity:.6'>"+navigator.userAgent+"</p>";
+  document.body.appendChild(d);} }, 12000);
+</script>
 <div id="tela"><div id="board" class="tvboard"></div></div>
 <button id="trocar">trocar local</button>
 <script type="module">
-import {ouvir,obter,ouvirDoc,inicioDoDia} from "./store.js?v=20261127171701";
-import {PADRAO,copiar,ajustar,desenharTudo,atualizarDados,fundoAuto} from "./tvlayout.js?v=20261127171701";
-import {parseYT,carregarYT,opcoesPlayer} from "./yt.js?v=20261127171701";
-import {escurecer,hexOk} from "./cor.js?v=20261127171701";
-import {padraoDoLocal} from "./tvlayout.js?v=20261127171701";
-import {limparCodigo,formatarCodigo,LIVRE,garantirLocalLivre} from "./sessao.js?v=20261127171701";
+import {ouvir,obter,ouvirDoc,inicioDoDia} from "./store.js?v=20261127172309";
+import {PADRAO,copiar,ajustar,desenharTudo,atualizarDados,fundoAuto} from "./tvlayout.js?v=20261127172309";
+import {parseYT,carregarYT,opcoesPlayer} from "./yt.js?v=20261127172309";
+import {escurecer,hexOk} from "./cor.js?v=20261127172309";
+import {padraoDoLocal} from "./tvlayout.js?v=20261127172309";
+import {limparCodigo,formatarCodigo,LIVRE,garantirLocalLivre} from "./sessao.js?v=20261127172309";
 const $=id=>document.getElementById(id);
 // ---- quadro da TV (layout definido pela administração) ----
 let layout=copiar(PADRAO);
@@ -107,7 +117,7 @@ function anunciar(c,mudo){
 let iniciado=false;
 function aplicarLayout(novo){layout=copiar(novo);desenhar()}
 function iniciarPainel(cod,local){
-  if(iniciado)return;iniciado=true;codAtual=cod;
+  if(iniciado)return;iniciado=true;codAtual=cod;window.__tvOk=true;
   dados.local=local.nome;$("codigoTela").hidden=true;$("ativar").hidden=false;$("btn").focus();
   localAtual=local;aplicarLayout(local.tvLayout||padraoDoLocal());
   ouvirDoc(`locais/${cod}`,l=>{if(!l)return;dados.local=l.nome;const novo=l.tvLayout||padraoDoLocal();
@@ -160,6 +170,7 @@ document.addEventListener("keydown",e=>{
   else if(k.length===1&&ALF.includes(k)&&!e.ctrlKey&&!e.metaKey){tecla(k);bE.focus();e.preventDefault()}
 });
 $("trocar").onclick=()=>{localStorage.removeItem("painelCodigo");location.reload()};
+window.__tvOk=window.__tvOk||!LIVRE; // no modo com código, a tela do código já é sinal de que funcionou
 const salvo=localStorage.getItem("painelCodigo");
 if(!LIVRE)$("codigoTela").hidden=false;
 if(LIVRE){$("trocar").hidden=true;garantirLocalLivre().then(l=>iniciarPainel("demo",l))}
@@ -167,6 +178,7 @@ else if(salvo){digitado=salvo;mostrar();tentar(salvo)}else $("primeira").focus()
 
 function tratar(lista){
   ultimaLista=lista;
+  $("estado").textContent="● conectado · atualizado às "+new Date().toLocaleTimeString("pt-BR");
   const hoje=new Date().setHours(0,0,0,0);
   const doDia=lista.filter(c=>(c.chegouEm||0)>=hoje);
   const chamando=doDia.filter(c=>c.status==="chamando").sort((a,b)=>(b.chamadaTs||0)-(a.chamadaTs||0));
