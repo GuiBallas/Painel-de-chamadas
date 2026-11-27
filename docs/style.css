@@ -35,3 +35,9 @@ a.voltar{color:var(--mut);font-size:.9rem}
 .copia{display:flex;border:1px solid var(--bd);border-radius:10px;overflow:hidden;background:var(--bg)}
 .copia input{border:0;border-radius:0;flex:1;min-width:0;background:transparent;font-size:.9rem}
 .copia button{border-radius:0;border-left:1px solid var(--bd);background:var(--card);color:var(--pri);flex:0 0 auto}
+.item>div:first-child{min-width:0;flex:1 1 160px}
+.item b,.item small{overflow-wrap:anywhere}
+.item select{max-width:100%;min-width:0}
+.item .row{flex:1 1 auto;min-width:0}
+a.voltar.toque{display:inline-block;padding:10px 12px;border-radius:10px}
+#toast[hidden]{display:none}

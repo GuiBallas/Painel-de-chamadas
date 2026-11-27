@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="manifest" href="manifest.json?v=20261127164827"><meta name="theme-color" content="#1f7ae0"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><title>Entrar</title><link rel="stylesheet" href="style.css?v=20261127164827"></head>
+<link rel="manifest" href="manifest.json?v=20261127171035"><meta name="theme-color" content="#1f7ae0"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><title>Entrar</title><link rel="stylesheet" href="style.css?v=20261127171035"></head>
 <body>
 <header><h1>Entrar</h1><a class="voltar" href="index.html">início</a></header>
 <main>
@@ -22,10 +22,10 @@
   </div>
 </main>
 <script type="module">
-import "./cor.js?v=20261127164827";
-import "./pwa.js?v=20261127164827";
-import {entrar,obter,recuperarSenha,onUser,MODO} from "./store.js?v=20261127164827";
-import {destino,msgErro,slug,chaveAcesso,emailEquipe,SLUG_UNICO} from "./sessao.js?v=20261127164827";
+import "./cor.js?v=20261127171035";
+import "./pwa.js?v=20261127171035";
+import {entrar,obter,recuperarSenha,onUser,MODO} from "./store.js?v=20261127171035";
+import {destino,msgErro,slug,chaveAcesso,emailEquipe,SLUG_UNICO} from "./sessao.js?v=20261127171035";
 const $=id=>document.getElementById(id);
 if(MODO==="local")$("modo").innerHTML='<div class="aviso">⚠️ Modo teste (sem Firebase).</div>';
 const msg=(f,t,ok)=>{const m=$(f).querySelector(".msg");m.innerHTML=`<div class="${ok?"ok-msg":"erro"}"></div>`;m.firstChild.textContent=t};
@@ -39,9 +39,9 @@ async function loginEquipe(){
   try{
     const chave=chaveAcesso(us,SLUG_UNICO);
     const ac=await obter("acessos/"+chave);
-    if(!ac)throw {code:"auth/invalid-credential"};
+    if(!ac){msg("fEquipe","Usuário ou senha incorretos.");return}
     seguir("fEquipe",await entrar(emailEquipe(chave,ac.v||1),senha));
-  }catch(e){msg("fEquipe",msgErro(e))}
+  }catch(e){msg("fEquipe",/invalid-credential|wrong-password|user-not-found/.test(e.code||"")?"Usuário ou senha incorretos.":msgErro(e))}
 }
 async function loginAdmin(){
   try{seguir("fAdmin",await entrar($("email").value.trim(),$("senhaA").value))}catch(e){msg("fAdmin",msgErro(e))}
@@ -49,7 +49,11 @@ async function loginAdmin(){
 document.querySelector("#fEquipe .go").onclick=loginEquipe;document.querySelector("#fAdmin .go").onclick=loginAdmin;
 // Enter envia o formulário. Atenção: nunca devolver "false" aqui, senão o navegador bloqueia a digitação.
 $("senha").addEventListener("keydown",ev=>{if(ev.key==="Enter")loginEquipe()});
+$("usuario").addEventListener("keydown",ev=>{if(ev.key==="Enter"){ev.preventDefault();$("senha").focus()}});
+$("email").addEventListener("keydown",ev=>{if(ev.key==="Enter"){ev.preventDefault();$("senhaA").focus()}});
 $("senhaA").addEventListener("keydown",ev=>{if(ev.key==="Enter")loginAdmin()});
 $("esqueci").onclick=async()=>{const e=$("email").value.trim();if(!e){msg("fAdmin","Digite o e-mail acima primeiro.");return}
-  try{await recuperarSenha(e);msg("fAdmin","Se o e-mail estiver cadastrado, enviamos um link para criar nova senha.",true)}catch(x){msg("fAdmin",msgErro(x))}};
+  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)){msg("fAdmin","Digite um e-mail válido.");return}
+  try{await recuperarSenha(e)}catch{}
+  msg("fAdmin","Se o e-mail estiver cadastrado, enviamos um link para criar nova senha.",true)};
 </script></body></html>

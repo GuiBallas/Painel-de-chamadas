@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="manifest" href="manifest.json?v=20261127164827"><meta name="theme-color" content="#1f7ae0"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><title>Recepção</title><link rel="stylesheet" href="style.css?v=20261127164827"></head>
+<link rel="manifest" href="manifest.json?v=20261127171035"><meta name="theme-color" content="#1f7ae0"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><title>Recepção</title><link rel="stylesheet" href="style.css?v=20261127171035"></head>
 <body>
 <header id="topo"></header>
 <main>
@@ -25,7 +25,7 @@
     <label>Mensagem na TV</label>
     <select id="destino"><option value="à recepção">dirija-se à recepção</option><option value="à sala de espera">dirija-se à sala de espera</option><option value="à sala de atendimento">dirija-se à sala de atendimento</option></select>
     <div id="lista" style="margin-top:12px"></div>
-    <button class="ghost" id="limpar">Limpar finalizadas</button>
+    <button class="ghost" id="limpar">Limpar finalizadas e dias anteriores</button>
   </div>
   <div class="card">
     <h2>Cadastros</h2>
@@ -43,10 +43,9 @@
   <div id="extras"></div>
 </main>
 <script type="module">
-import {ouvir,obter,criar,atualizar,apagar,MODO,inicioDoDia} from "./store.js?v=20261127164827";
-import {exigir,topo,formatarCodigo,cartaoSenha,porHorario,infoCrianca,cartaoVideo} from "./sessao.js?v=20261127164827";
+import {ouvir,obter,criar,atualizar,apagar,listar,MODO,inicioDoDia} from "./store.js?v=20261127171035";
+import {exigir,topo,formatarCodigo,cartaoSenha,porHorario,infoCrianca,cartaoVideo,esc,preencherSelect,etiqueta,avisoRapido,aoEnter} from "./sessao.js?v=20261127171035";
 const $=id=>document.getElementById(id);
-const esc=s=>String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;");
 const perfil=await exigir(["admin","recepcao"]);
 topo(perfil,"Recepção");
 const loc=perfil.loc,B=`locais/${loc}`;
@@ -62,15 +61,15 @@ function ntfy(terapeutaId,titulo,msg){
     topic:`painel-${privado.ntfy}-${terapeutaId}`,title:titulo,message:msg,priority:5,tags:["bell"]})}).catch(()=>{});
 }
 
-function opcoesTerapia(sel){return '<option value="">(sem terapia)</option>'+terapias.map(t=>`<option value="${t.id}"${t.id===sel?" selected":""}>${esc(t.nome)}</option>`).join("")}
+function opcoesTerapia(selEl,valor){preencherSelect(selEl,terapias.map(t=>[t.id,t.nome]),"(sem terapia)");if(valor!==undefined)selEl.value=valor||""}
 const nomeTerapia=id=>terapias.find(t=>t.id===id)?.nome||"";
 const rotuloTer=t=>t.nome+(nomeTerapia(t.terapiaId)?" — "+nomeTerapia(t.terapiaId):"");
 
 function desenharCadastros(){
   const cur=$("ter").value;
-  $("ter").innerHTML=ters.length?ters.map(t=>`<option value="${t.id}">${esc(rotuloTer(t))}</option>`).join(""):'<option value="">(cadastre uma terapeuta abaixo)</option>';
-  if(cur)$("ter").value=cur;
-  const nt=$("novaTerTerapia").value;$("novaTerTerapia").innerHTML=opcoesTerapia(nt);
+  if(ters.length)preencherSelect($("ter"),ters.map(t=>[t.id,rotuloTer(t)]));else preencherSelect($("ter"),[],"(cadastre uma terapeuta abaixo)");
+  if(cur&&ters.some(t=>t.id===cur))$("ter").value=cur;
+  opcoesTerapia($("novaTerTerapia"));
   $("listaTerapias").innerHTML=terapias.length?"":'<div class="vazio">Nenhuma terapia cadastrada.</div>';
   terapias.forEach(t=>{const d=document.createElement("div");d.className="item";d.innerHTML="<b></b>";d.firstChild.textContent=t.nome;
     const n=ters.filter(x=>x.terapiaId===t.id).length;
@@ -79,47 +78,66 @@ function desenharCadastros(){
     d.append(b);$("listaTerapias").append(d)});
   $("listaTer").innerHTML=ters.length?"":'<div class="vazio">Nenhuma terapeuta cadastrada.</div>';
   ters.forEach(t=>{const d=document.createElement("div");d.className="item";d.innerHTML="<div><b></b></div>";d.querySelector("b").textContent=t.nome;
-    const s=document.createElement("select");s.style.width="auto";s.innerHTML=opcoesTerapia(t.terapiaId);
+    const s=document.createElement("select");s.style.width="auto";opcoesTerapia(s,t.terapiaId);
     s.onchange=()=>atualizar(`${B}/terapeutas/${t.id}`,{terapiaId:s.value});
     const b=document.createElement("button");b.className="ghost";b.textContent="Remover";b.onclick=()=>confirm("Remover "+t.nome+"?")&&apagar(`${B}/terapeutas/${t.id}`);
     const box=document.createElement("div");box.className="row";box.append(s,b);d.append(box);$("listaTer").append(d)});
 }
 ouvir(`${B}/terapias`,l=>{terapias=l.sort((a,b)=>a.nome.localeCompare(b.nome));desenharCadastros()});
 ouvir(`${B}/terapeutas`,l=>{ters=l.sort((a,b)=>a.nome.localeCompare(b.nome));desenharCadastros()});
-$("addTerapia").onclick=()=>{const n=$("novaTerapia").value.trim();if(n){criar(`${B}/terapias`,{nome:n});$("novaTerapia").value=""}};
-$("addTer").onclick=()=>{const n=$("novaTer").value.trim();if(!n)return;criar(`${B}/terapeutas`,{nome:n,terapiaId:$("novaTerTerapia").value});$("novaTer").value=""};
+const igual=(a,b)=>a.trim().toLocaleLowerCase("pt-BR")===b.trim().toLocaleLowerCase("pt-BR");
+function addTerapia(){const n=$("novaTerapia").value.trim();if(!n)return;
+  if(terapias.some(t=>igual(t.nome,n))){avisoRapido(`A terapia "${n}" já está cadastrada.`);return}
+  criar(`${B}/terapias`,{nome:n});$("novaTerapia").value="";avisoRapido(`Terapia "${n}" cadastrada.`)}
+function addTer(){const n=$("novaTer").value.trim();if(!n)return;
+  if(ters.some(t=>igual(t.nome,n))&&!confirm(`Já existe uma terapeuta chamada "${n}". Cadastrar outra com o mesmo nome?`))return;
+  criar(`${B}/terapeutas`,{nome:n,terapiaId:$("novaTerTerapia").value});$("novaTer").value="";avisoRapido(`Terapeuta "${n}" cadastrada.`)}
+$("addTerapia").onclick=addTerapia;$("addTer").onclick=addTer;
+aoEnter($("novaTerapia"),addTerapia);aoEnter($("novaTer"),addTer);
 
-$("chegou").onclick=async()=>{
+let registrando=false;
+async function registrarChegada(){
+  if(registrando)return;
   const nome=$("nome").value.trim(),t=ters.find(x=>x.id===$("ter").value);
   if(!nome||!t){alert("Informe o nome da criança e a terapeuta.");return}
   const terapia=nomeTerapia(t.terapiaId);
+  registrando=true;$("chegou").disabled=true;
+  try{
   await criar(`${B}/chamadas`,{crianca:nome,terapeutaId:t.id,terapeutaNome:t.nome,terapiaNome:terapia,status:"aguardando",horario:$("horario").value,chegouEm:Date.now(),avisoTs:Date.now()});
   ntfy(t.id,"Criança chegou",`${nome} chegou${terapia?" ("+terapia+")":""}${$("horario").value?" · horário "+$("horario").value:""} e está aguardando.`);
   $("nome").value="";$("horario").value="";$("nome").focus();
-};
+  }finally{registrando=false;$("chegou").disabled=false}
+}
+$("chegou").onclick=registrarChegada;aoEnter($("nome"),registrarChegada);
 
 ouvir(`${B}/chamadas`,l=>{chamadas=l;desenhar()},["chegouEm",">=",inicioDoDia()]);
 const rotulo={aguardando:"Aguardando",chamando:"Chamando na TV",atendimento:"Em atendimento",finalizado:"Finalizado"};
 function desenhar(){
-  const doDia=chamadas.filter(c=>c.status!=="finalizado").sort(porHorario);
+  const hojeIni=inicioDoDia();const doDia=chamadas.filter(c=>(c.chegouEm||0)>=hojeIni&&c.status!=="finalizado").sort(porHorario);
   const box=$("lista");box.innerHTML="";
   if(!doDia.length){box.innerHTML='<div class="vazio">Nenhuma criança na fila.</div>';return}
   doDia.forEach(c=>{
     const d=document.createElement("div");d.className="item";
     const hora=new Date(c.chegouEm).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"});
-    d.innerHTML=`<div><b></b><small></small></div><span class="tag ${c.status}">${rotulo[c.status]}</span>`;
+    d.innerHTML=`<div><b></b><small></small></div>`;d.append(etiqueta(c.status,rotulo));
     d.querySelector("b").textContent=c.crianca;d.querySelector("small").textContent=`${c.terapeutaNome}${c.terapiaNome?" · "+c.terapiaNome:""} · ${infoCrianca(c)}`;
     const acoes=document.createElement("div");acoes.className="row";
     const avisar=document.createElement("button");avisar.textContent="🔔 Avisar terapeuta";
     avisar.onclick=()=>{atualizar(`${B}/chamadas/${c.id}`,{avisoTs:Date.now()});ntfy(c.terapeutaId,"Criança chegou",`${c.crianca} está aguardando.`);
-      avisar.textContent="✅ Aviso enviado";setTimeout(()=>avisar.textContent="🔔 Avisar terapeuta",1500)};
+      avisoRapido(`✅ Aviso enviado para ${c.terapeutaNome}`)};
     const chamar=document.createElement("button");chamar.className="warn";chamar.textContent=c.status==="chamando"?"🔊 Chamar de novo":"🔊 Chamar na TV";
-    chamar.onclick=()=>atualizar(`${B}/chamadas/${c.id}`,{status:"chamando",chamadaTs:Date.now(),destino:$("destino").value});
+    chamar.onclick=()=>{atualizar(`${B}/chamadas/${c.id}`,{status:"chamando",chamadaTs:Date.now(),destino:$("destino").value});avisoRapido(`🔊 Chamando ${c.crianca} na TV`)};
     const fim=document.createElement("button");fim.className="ghost";fim.textContent="Finalizar";fim.onclick=()=>atualizar(`${B}/chamadas/${c.id}`,{status:"finalizado",fimTs:Date.now()});
     acoes.append(avisar,chamar,fim);d.append(acoes);box.append(d);
   });
 }
-$("limpar").onclick=()=>chamadas.filter(c=>c.status==="finalizado").forEach(c=>apagar(`${B}/chamadas/${c.id}`));
+$("limpar").onclick=async()=>{
+  const fin=chamadas.filter(c=>c.status==="finalizado");
+  let antigas=[];try{antigas=await listar(`${B}/chamadas`,["chegouEm","<",inicioDoDia()])}catch{}
+  [...fin,...antigas].forEach(c=>apagar(`${B}/chamadas/${c.id}`));
+  avisoRapido(`Limpeza feita: ${fin.length} finalizada(s) de hoje e ${antigas.length} de dias anteriores.`);
+};
+setInterval(desenhar,60000); // vira o dia sem precisar recarregar
 
 // ---------- extras ----------
 if(perfil.papel==="admin"){

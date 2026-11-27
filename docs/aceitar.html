@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Aceitar convite</title><link rel="stylesheet" href="style.css?v=20261127164827"></head>
+<link rel="manifest" href="manifest.json?v=20261127171035"><meta name="theme-color" content="#1f7ae0"><link rel="apple-touch-icon" href="apple-touch-icon.png"><title>Aceitar convite</title><link rel="stylesheet" href="style.css?v=20261127171035"></head>
 <body>
 <header><h1>Convite</h1></header>
 <main>
@@ -26,10 +26,10 @@
   </div>
 </main>
 <script type="module">
-import "./cor.js?v=20261127164827";
-import {obter,criarConta,lote} from "./store.js?v=20261127164827";
-import {destino,msgErro,slug,chaveAcesso,emailEquipe} from "./sessao.js?v=20261127164827";
-import {cartaoInstalar} from "./pwa.js?v=20261127164827";
+import "./cor.js?v=20261127171035";
+import {obter,criarConta,lote} from "./store.js?v=20261127171035";
+import {destino,msgErro,slug,chaveAcesso,emailEquipe} from "./sessao.js?v=20261127171035";
+import {cartaoInstalar} from "./pwa.js?v=20261127171035";
 const $=id=>document.getElementById(id);
 const token=new URLSearchParams(location.search).get("c")||"";
 let cv=null,local=null;
@@ -60,7 +60,7 @@ $("ok2").onclick=async()=>{
     const nome=$("nome").value.trim();
     await lote([
       {path:`usuarios/${uid}`,data:{loc:cv.loc,papel:cv.papel,nome,usuario:us,terapeutaId:cv.terapeutaId||"",v,convite:token,criadoEm:Date.now()}},
-      {path:`acessos/${chave}`,data:{loc:cv.loc,v}},
+      {path:`acessos/${chave}`,data:{v}},
       {path:`convites/${token}`,data:{usado:true,usadoPor:uid,usadoEm:Date.now()},merge:true},
     ]);
     try{localStorage.setItem("painelEmailLocal",cv.adminEmail||"")}catch{}

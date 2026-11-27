@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="manifest" href="manifest.json?v=20261127164827"><meta name="theme-color" content="#1f7ae0"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><title>Configurar a TV</title><link rel="stylesheet" href="style.css?v=20261127164827">
+<link rel="manifest" href="manifest.json?v=20261127171035"><meta name="theme-color" content="#1f7ae0"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><title>Configurar a TV</title><link rel="stylesheet" href="style.css?v=20261127171035">
 <style>
 main.larga{max-width:1100px}
 #moldura{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:10px;margin-bottom:16px}
@@ -23,7 +23,7 @@ input[type=range]{padding:0}
     <p style="margin:0 0 10px;color:var(--mut)">O quadro abaixo é a tela da TV. <b>Adicione</b> elementos, <b>arraste</b> para onde quiser e <b>puxe o canto amarelo</b> para mudar o tamanho. Clique em um elemento para ajustar cor, tamanho de letra e texto.</p>
     <div class="barra" id="adicionar"></div>
     <div class="grade">
-      <div><label>Cor do fundo</label><input type="color" id="fundo"></div>
+      <div><label>Cor do fundo</label><input type="color" id="fundo"><button class="ghost" id="fundoLocal" style="margin-top:6px;padding:8px 10px;font-size:.85rem">Usar a cor do local</button><small id="fundoInfo" style="display:block;color:var(--mut)"></small></div>
       <div><label>Tempo da chamada na tela (segundos)</label><input id="tempo" type="number" min="5" max="120"></div>
       <div><label>Pré-visualizar</label><select id="previa"><option value="com">Com uma chamada (exemplo)</option><option value="sem">Sem chamada</option></select></div>
     </div>
@@ -51,14 +51,14 @@ input[type=range]{padding:0}
   </div>
 </main>
 <script type="module">
-import {atualizar} from "./store.js?v=20261127164827";
-import {exigir,topo,msgErro,cartaoVideo} from "./sessao.js?v=20261127164827";
-import {TIPOS,NOVO,PADRAO,padraoDoLocal,copiar,novoId,aplicar,preencher,ajustar,desenharTudo} from "./tvlayout.js?v=20261127164827";
+import {atualizar} from "./store.js?v=20261127171035";
+import {exigir,topo,msgErro,cartaoVideo} from "./sessao.js?v=20261127171035";
+import {TIPOS,NOVO,PADRAO,padraoDoLocal,fundoAuto,copiar,novoId,aplicar,preencher,ajustar,desenharTudo} from "./tvlayout.js?v=20261127171035";
 const $=id=>document.getElementById(id);
 const perfil=await exigir(["admin"]);
 topo(perfil,"Configurar a TV");
 const loc=perfil.loc,B=`locais/${loc}`;
-let L=copiar(perfil.local.tvLayout||padraoDoLocal(perfil.local)),sel=null,start=null;
+let L=copiar(perfil.local.tvLayout||padraoDoLocal()),sel=null,start=null;
 if(L.tempo==null)L.tempo=PADRAO.tempo;
 L.itens=L.itens.filter(i=>TIPOS[i.tipo]);
 const board=$("board");
@@ -68,10 +68,10 @@ const dadosBase=()=>$("previa").value==="com"
   ?{nome:"Maria",mensagem:"Dirija-se à recepção",ultimas:["João","Ana","Pedro"],hora:hora(),local:perfil.local.nome}
   :{nome:"",mensagem:"",ultimas:[],hora:hora(),local:perfil.local.nome};
 const item=id=>L.itens.find(i=>i.id===id);
-const el=id=>board.querySelector(`[data-id="${id}"]`);
+const el=id=>board.querySelector(`[data-id="${CSS.escape(id)}"]`);
 
 function tamanho(){ajustar(board,$("moldura").clientWidth-20,100000,L)}
-function desenhar(){tamanho();desenharTudo(board,L,dados());marcar()}
+function desenhar(){tamanho();desenharTudo(board,L,dados(),fundoAuto(perfil.local));marcar()}
 function marcar(){
   board.querySelectorAll(".sel").forEach(e=>e.classList.remove("sel"));
   board.querySelectorAll(".alca").forEach(e=>e.remove());
@@ -96,11 +96,13 @@ function atualiza(it,refazTexto){aplicar(el(it.id),it);if(refazTexto){preencher(
 Object.entries(TIPOS).forEach(([tipo,nome])=>{
   const b=document.createElement("button");b.textContent="+ "+nome;
   b.onclick=()=>{if(tipo==="video"){const v=L.itens.find(i=>i.tipo==="video");if(v){sel=v.id;marcar();return}}
-    const n=NOVO[tipo];const it={id:novoId(),tipo,x:Math.round((100-n.w)/2),y:Math.round((100-n.h)/2),cor:"#ffffff",alinha:"center",...n};L.itens.push(it);sel=it.id;desenhar()};
+    const n=NOVO[tipo];const desl=(L.itens.length%5)*3;const it={id:novoId(),tipo,x:Math.min(100-n.w,Math.round((100-n.w)/2)+desl),y:Math.min(100-n.h,Math.round((100-n.h)/2)+desl),cor:"#ffffff",alinha:"center",...n};L.itens.push(it);sel=it.id;desenhar()};
   $("adicionar").append(b);
 });
-$("fundo").value=L.fundo||"#0b2239";
-$("fundo").oninput=()=>{L.fundo=$("fundo").value;board.style.background=L.fundo};
+const mostrarFundo=()=>{$("fundo").value=L.fundo||fundoAuto(perfil.local);$("fundoInfo").textContent=L.fundo?"Cor própria da TV.":"Seguindo a cor do local."};
+mostrarFundo();
+$("fundo").oninput=()=>{L.fundo=$("fundo").value;board.style.background=L.fundo;mostrarFundo()};
+$("fundoLocal").onclick=()=>{L.fundo="";desenhar();mostrarFundo()};
 $("previa").onchange=desenhar;
 
 // --- arrastar e redimensionar (mouse e toque) ---
@@ -171,7 +173,7 @@ $("salvar").onclick=async()=>{
     $("msg").innerHTML='<div class="ok-msg">Layout salvo. A TV atualiza sozinha.</div>'}
   catch(e){$("msg").innerHTML='<div class="erro"></div>';$("msg").firstChild.textContent=msgErro(e)}
 };
-$("padrao").onclick=()=>{if(!confirm("Voltar ao layout padrão? Você ainda precisa clicar em Salvar."))return;L=copiar(padraoDoLocal(perfil.local));sel=null;$("fundo").value=L.fundo;$("tempo").value=L.tempo;desenhar()};
+$("padrao").onclick=()=>{if(!confirm("Voltar ao layout padrão? (a mudança é salva sozinha)"))return;L=copiar(padraoDoLocal());sel=null;mostrarFundo();$("tempo").value=L.tempo;desenhar()};
 addEventListener("resize",()=>{tamanho()});
 // salvar automático: a cada 1,5 s, se algo mudou e não está arrastando
 let salvoJSON=JSON.stringify(L);

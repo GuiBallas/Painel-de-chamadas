@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="manifest" href="manifest.json?v=20261127164827"><meta name="theme-color" content="#1f7ae0"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><title>Administração</title><link rel="stylesheet" href="style.css?v=20261127164827"></head>
+<link rel="manifest" href="manifest.json?v=20261127171035"><meta name="theme-color" content="#1f7ae0"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><title>Administração</title><link rel="stylesheet" href="style.css?v=20261127171035"></head>
 <body>
 <header id="topo"></header>
 <main>
@@ -22,7 +22,7 @@
     <h2>Código do local</h2>
     <p style="margin:0 0 10px;color:var(--mut)">Digite na TV (Painel) para ela mostrar as chamadas deste local.</p>
     <div class="codigo" id="codigoLocal"></div>
-    <p style="margin:12px 0 0;color:var(--mut)">A equipe entra com o e-mail do administrador: <b id="nomeLocal"></b></p>
+    <p style="margin:12px 0 0;color:var(--mut)">A equipe (recepção e terapeutas) entra com <b>usuário e senha</b>.<span id="nomeLocal" hidden></span></p>
   </div>
   <div class="card" id="cardConvites">
     <h2>Convidar pessoa</h2>
@@ -56,33 +56,32 @@
   <div id="extras"></div>
 </main>
 <script type="module">
-import {ouvir,listar,obter,definir,criar,apagar,atualizar,criarContaEquipe,inicioDoDia} from "./store.js?v=20261127164827";
-import {aplicarCor,PADRAO_COR,hexOk,lum} from "./cor.js?v=20261127164827";
-import {LIVRE,exigir,topo,formatarCodigo,msgErro,slug,chaveAcesso,emailEquipe,cartaoSenha,porHorario,infoCrianca,gerarCodigo,grupoCopiar} from "./sessao.js?v=20261127164827";
+import {ouvir,listar,obter,definir,criar,apagar,atualizar,criarContaEquipe,inicioDoDia} from "./store.js?v=20261127171035";
+import {aplicarCor,PADRAO_COR,hexOk,lum} from "./cor.js?v=20261127171035";
+import {LIVRE,esc,preencherSelect,etiqueta,avisoRapido,exigir,topo,formatarCodigo,msgErro,slug,chaveAcesso,emailEquipe,cartaoSenha,porHorario,infoCrianca,gerarCodigo,grupoCopiar} from "./sessao.js?v=20261127171035";
 const $=id=>document.getElementById(id);
 const perfil=await exigir(["admin"]);
 topo(perfil,"Administração");
 const loc=perfil.loc,B=`locais/${loc}`,sl=perfil.local.slug;
 if(LIVRE){$("cardConvites").hidden=true;$("cardEquipe").hidden=true}
 $("codigoLocal").textContent=formatarCodigo(loc);$("nomeLocal").textContent=perfil.email;
-let ters=[],hoje=[],terapias=[];
-const esc=s=>String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;");
-ouvir(`${B}/terapeutas`,l=>{ters=l.sort((a,b)=>a.nome.localeCompare(b.nome));$("eqTer").innerHTML=ters.map(t=>`<option value="${t.id}">${esc(t.nome)}</option>`).join("");desenharEquipe();desenharGeral()});
-ouvir(`${B}/terapias`,l=>{terapias=l.sort((a,b)=>a.nome.localeCompare(b.nome));$("cvTerapia").innerHTML='<option value="">(sem terapia)</option>'+terapias.map(t=>`<option value="${t.id}">${esc(t.nome)}</option>`).join("");desenharGeral()});
+let ters=[],hoje=[],terapias=[],equipe=[];
+ouvir(`${B}/terapeutas`,l=>{ters=l.sort((a,b)=>a.nome.localeCompare(b.nome));preencherSelect($("eqTer"),ters.map(t=>[t.id,t.nome]));desenharEquipe();desenharGeral()});
+ouvir(`${B}/terapias`,l=>{terapias=l.sort((a,b)=>a.nome.localeCompare(b.nome));preencherSelect($("cvTerapia"),terapias.map(t=>[t.id,t.nome]),"(sem terapia)");desenharGeral()});
 ouvir(`${B}/chamadas`,l=>{hoje=l;desenharGeral()},["chegouEm",">=",inicioDoDia()]);
 const nomes_status={aguardando:"Aguardando",chamando:"Chamando na TV",atendimento:"Em atendimento",finalizado:"Finalizada"};
 function desenharGeral(){
   const box=$("geral");box.innerHTML="";
   if(!ters.length){box.innerHTML='<div class="vazio">Nenhuma terapeuta cadastrada ainda (cadastre na Recepção).</div>';return}
   ters.forEach(t=>{
-    const lista=hoje.filter(c=>c.terapeutaId===t.id).sort(porHorario);
+    const lista=hoje.filter(c=>c.terapeutaId===t.id&&(c.chegouEm||0)>=inicioDoDia()).sort(porHorario);
     const terapia=terapias.find(x=>x.id===t.terapiaId)?.nome;
     const bloco=document.createElement("div");bloco.style.marginBottom="16px";
     bloco.innerHTML="<b></b><div class=\"l\"></div>";
     bloco.querySelector("b").textContent=t.nome+(terapia?" — "+terapia:"")+` (${lista.length})`;
     const l=bloco.querySelector(".l");
     if(!lista.length)l.innerHTML='<div class="vazio">Nenhuma criança hoje.</div>';
-    lista.forEach(c=>{const d=document.createElement("div");d.className="item";d.innerHTML=`<div><b></b><small></small></div><span class="tag ${c.status}">${nomes_status[c.status]||c.status}</span>`;d.querySelector("b").textContent=c.crianca;d.querySelector("small").textContent=infoCrianca(c);l.append(d)});
+    lista.forEach(c=>{const d=document.createElement("div");d.className="item";d.innerHTML=`<div><b></b><small></small></div>`;d.append(etiqueta(c.status,nomes_status));d.querySelector("b").textContent=c.crianca;d.querySelector("small").textContent=infoCrianca(c);l.append(d)});
     box.append(bloco);
   });
 }
@@ -103,7 +102,7 @@ const SETE_DIAS=7*24*60*60*1000;
 const atalho=n=>{$("cvNome").value=n;$("cvPapel").value="recepcao";$("cvTerBox").hidden=true;$("cvNome").focus()};
 $("atR1").onclick=()=>atalho("Recepção 1");$("atR2").onclick=()=>atalho("Recepção 2");
 // garante que o sistema esteja trancado (caso o local tenha sido criado antes da trava existir)
-if(!LIVRE){try{if(!(await obter("sistema/fechado")))await definir("sistema/fechado",{loc,criadoEm:Date.now()})}catch{}}
+if(!LIVRE){try{if(!(await obter("sistema/fechado")))await definir("sistema/fechado",{criadoEm:Date.now()})}catch{}}
 $("cvPapel").onchange=()=>$("cvTerBox").hidden=$("cvPapel").value!=="terapeuta";
 const cmsg=(t,ok)=>{$("cvMsg").innerHTML=`<div class="${ok?"ok-msg":"erro"}"></div>`;$("cvMsg").firstChild.textContent=t};
 async function criarConvite({nome,papel,terapeutaId}){
@@ -138,7 +137,8 @@ LIVRE||ouvir("convites",l=>{
     d.innerHTML="<div><b></b><small></small></div>";d.querySelector("b").textContent=c.nome;
     d.querySelector("small").textContent=`${c.papel==="terapeuta"?"Terapia":"Recepção"} · vence em ${new Date(c.expiraEm).toLocaleDateString("pt-BR")}`;
     const g=grupoCopiar(BASE+"aceitar.html?c="+c.id);g.style.margin="8px 0";
-    const x=document.createElement("button");x.className="ghost";x.textContent="Cancelar convite";x.onclick=()=>confirm(`Cancelar o convite de ${c.nome}?`)&&apagar(`convites/${c.id}`);
+    const x=document.createElement("button");x.className="ghost";x.textContent="Cancelar convite";x.onclick=async()=>{if(!confirm(`Cancelar o convite de ${c.nome}?`))return;await apagar(`convites/${c.id}`);
+      if(c.papel==="terapeuta"&&c.terapeutaId&&!equipe.some(u=>u.terapeutaId===c.terapeutaId)&&confirm(`Remover também ${c.nome} da lista de terapeutas?`))await apagar(`${B}/terapeutas/${c.terapeutaId}`)};
     d.append(g,x);box.append(d);
   });
 },["loc","==",loc]);
@@ -153,16 +153,15 @@ $("eqAdd").onclick=async()=>{
   try{
     const chave=chaveAcesso(us,sl);
     if(await obter("acessos/"+chave))throw {message:"Já existe esse usuário neste local. Escolha outro."};
-    const uid=await criarContaEquipe(emailEquipe(chave,1),senha);
-    await definir(`usuarios/${uid}`,{loc,papel,nome,usuario:us,terapeutaId,v:1,criadoEm:Date.now()});
-    await definir(`acessos/${chave}`,{loc,v:1});
-    emsg(`Acesso criado. Passe para ${nome}: e-mail do administrador "${perfil.email}", usuário "${us}" e a senha provisória.`,true);
+    const {uid,v}=await contaLivre(chave,senha,1);
+    await definir(`usuarios/${uid}`,{loc,papel,nome,usuario:us,terapeutaId,v,criadoEm:Date.now()});
+    await definir(`acessos/${chave}`,{v});
+    emsg(`Acesso criado. Passe para ${nome}: usuário "${us}" e a senha provisória.`,true);
     ["eqNome","eqUsuario","eqSenha"].forEach(i=>$(i).value="");
   }catch(e){emsg(msgErro(e))}
   $("eqAdd").disabled=false;
 };
 
-let equipe=[];
 LIVRE||ouvir("usuarios",l=>{equipe=l;desenharEquipe()},["loc","==",loc]);
 function desenharEquipe(){
   const box=$("listaEquipe");box.innerHTML="";
@@ -186,11 +185,17 @@ async function remover(u){
   if(!confirm(`Remover o acesso de ${u.nome}? Ela deixa de conseguir entrar.`))return;
   try{await apagar(`usuarios/${u.id}`);await apagar(`acessos/${chaveAcesso(u.usuario,sl)}`)}catch(e){emsg(msgErro(e))}
 }
+// Cria a conta interna do funcionário na primeira versão livre (v, v+1, ...): permite recriar quem foi removido
+async function contaLivre(chave,senha,v0){
+  if((senha||"").length<6)throw {code:"auth/weak-password"};
+  for(let v=v0;v<v0+30;v++){try{return {uid:await criarContaEquipe(emailEquipe(chave,v),senha),v}}catch(e){if(!/email-already-in-use/.test(e.code||""))throw e}}
+  throw {message:"Não foi possível criar o acesso. Tente outro usuário."};
+}
 async function redefinirConvite(u){
   if(!confirm(`Redefinir o acesso de ${u.nome} por convite? O acesso atual será removido e você receberá um link novo para a pessoa escolher outra senha.`))return;
   try{
-    await apagar(`usuarios/${u.id}`);await apagar(`acessos/${chaveAcesso(u.usuario,sl)}`);
-    const link=await criarConvite({nome:u.nome,papel:u.papel,terapeutaId:u.terapeutaId||""});
+    const link=await criarConvite({nome:u.nome,papel:u.papel,terapeutaId:u.terapeutaId||""}); // primeiro o convite novo...
+    await apagar(`usuarios/${u.id}`);await apagar(`acessos/${chaveAcesso(u.usuario,sl)}`);       // ...depois remove o acesso antigo
     mostrarLink(u.nome,link);window.scrollTo({top:0,behavior:"smooth"});
   }catch(e){emsg(msgErro(e))}
 }
@@ -198,11 +203,11 @@ async function redefinir(u){
   const nova=prompt(`Nova senha provisória para ${u.nome} (mín. 6 caracteres):`);
   if(!nova)return;
   try{
-    const chave=chaveAcesso(u.usuario,sl),v=(u.v||1)+1;
-    const uid=await criarContaEquipe(emailEquipe(chave,v),nova);
+    const chave=chaveAcesso(u.usuario,sl);
+    const {uid,v}=await contaLivre(chave,nova,(u.v||1)+1);
     const {id,...dados}=u;
     await definir(`usuarios/${uid}`,{...dados,v});
-    await definir(`acessos/${chave}`,{loc,v});
+    await definir(`acessos/${chave}`,{v});
     await apagar(`usuarios/${u.id}`);
     emsg(`Senha de ${u.nome} redefinida. Passe a nova senha provisória.`,true);
   }catch(e){emsg(msgErro(e))}
@@ -214,4 +219,5 @@ $("backup").onclick=async()=>{
   const l=document.createElement("a");l.href=URL.createObjectURL(blob);l.download=`backup-${loc}-${new Date().toISOString().slice(0,10)}.json`;l.click();
 };
 cartaoSenha($("extras"));
+setInterval(()=>{try{desenharGeral()}catch{}},60000);
 </script></body></html>

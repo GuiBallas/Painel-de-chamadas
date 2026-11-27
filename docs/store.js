@@ -1,7 +1,7 @@
 // Camada de dados + login.
 //  • Firebase (produção): Authentication (e-mail/senha) + Firestore.
 //  • Modo teste local (sem projectId): tudo no navegador, só para experimentar.
-import { FIREBASE } from "./config.js?v=20261127164827";
+import { FIREBASE } from "./config.js?v=20261127171035";
 
 export const MODO = FIREBASE && FIREBASE.projectId ? "firebase" : "local";
 let impl;
@@ -53,7 +53,7 @@ function localImpl() {
   const J = (k) => { try { return JSON.parse(localStorage.getItem(k)) || {}; } catch { return {}; } };
   const erro = (code) => Object.assign(new Error(code), { code });
   const filhos = (db, p) => Object.entries(db).filter(([k]) => k.startsWith(p + "/") && !k.slice(p.length + 1).includes("/")).map(([k, v]) => ({ id: k.slice(p.length + 1), ...v }));
-  const passa = (d, f) => !f || (f[1] === "==" ? d[f[0]] === f[2] : d[f[0]] >= f[2]);
+  const passa = (d, f) => !f || (f[1] === "==" ? d[f[0]] === f[2] : f[1] === "<" ? d[f[0]] < f[2] : d[f[0]] >= f[2]);
   const dados = (p, f) => filhos(J(KEY), p).filter((d) => passa(d, f));
   const um = (p) => { const d = J(KEY)[p]; return d ? { id: p.split("/").pop(), ...d } : null; };
   const emitir = () => subs.forEach((s) => s.cb(s.doc ? um(s.p) : dados(s.p, s.f)));

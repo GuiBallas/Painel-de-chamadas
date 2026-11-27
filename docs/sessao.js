@@ -1,8 +1,8 @@
 // Ajudantes de sessão: exige login, descobre o local do usuário, monta o topo.
-import { onUser, obter, sair, trocarSenha, definir } from "./store.js?v=20261127164827";
-import { ACESSO_LIVRE } from "./config.js?v=20261127164827";
-import { parseYT } from "./yt.js?v=20261127164827";
-import { aplicarCor } from "./cor.js?v=20261127164827";
+import { onUser, obter, sair, trocarSenha, definir } from "./store.js?v=20261127171035";
+import { ACESSO_LIVRE } from "./config.js?v=20261127171035";
+import { parseYT } from "./yt.js?v=20261127171035";
+import { aplicarCor } from "./cor.js?v=20261127171035";
 
 export const destino = (papel) => (papel === "terapeuta" ? "terapeuta.html" : papel === "admin" ? "admin.html" : "recepcao.html");
 export const hhmm = (ts) => new Date(ts).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
@@ -34,7 +34,7 @@ export const formatarCodigo = (c) => c.replace(/(.{4})(?=.)/g, "$1-");
 
 export function msgErro(e) {
   const c = (e && e.code) || "";
-  if (/invalid-credential|wrong-password|user-not-found|invalid-login/.test(c)) return "E-mail ou senha incorretos.";
+  if (/invalid-credential|wrong-password|user-not-found|invalid-login/.test(c)) return ACESSO_LIVRE ? "E-mail ou senha incorretos." : "Usuário/e-mail ou senha incorretos.";
   if (/email-already-in-use/.test(c)) return "Este e-mail já tem cadastro.";
   if (/weak-password/.test(c)) return "Senha fraca: use pelo menos 6 caracteres.";
   if (/invalid-email/.test(c)) return "E-mail inválido.";
@@ -56,7 +56,10 @@ function mostrarFalha(e) {
   const msg = (e && (e.message || e.code)) || String(e);
   let b = document.getElementById("falha");
   if (!b) { b = document.createElement("div"); b.id = "falha"; b.style.cssText = "position:fixed;left:0;right:0;bottom:0;z-index:99;background:#8a1c1c;color:#fff;padding:12px 16px;font:14px system-ui"; document.body.append(b); }
-  b.textContent = "Algo deu errado (versão " + VERSAO + "): " + msg + (/permission|permiss/i.test(msg) ? " — confira se as regras do Firestore foram publicadas (arquivo firestore.rules)." : "");
+  const perm = /permission|permiss/i.test(msg);
+  b.textContent = perm && !ACESSO_LIVRE
+    ? "Seu acesso foi alterado ou removido pela administração. Saia e entre de novo."
+    : "Algo deu errado (versão " + VERSAO + "): " + msg + (perm ? " — confira se as regras do Firestore foram publicadas (arquivo firestore.rules)." : "");
 }
 addEventListener("unhandledrejection", (ev) => mostrarFalha(ev.reason));
 addEventListener("error", (ev) => mostrarFalha(ev.error || ev.message));
@@ -109,6 +112,7 @@ export function cartaoSenha(onde) {
   d.innerHTML = '<h2>Trocar minha senha</h2><div class="row"><input type="password" placeholder="Nova senha (mín. 6)" autocomplete="new-password"><button>Trocar</button></div><div class="m"></div>';
   const m = d.querySelector(".m"), i = d.querySelector("input");
   d.querySelector("button").onclick = async () => {
+    if ((i.value || "").length < 6) { m.innerHTML = '<div class="erro">A nova senha precisa ter pelo menos 6 caracteres.</div>'; return; }
     try { await trocarSenha(i.value); i.value = ""; m.innerHTML = '<div class="ok-msg">Senha alterada.</div>'; }
     catch (e) { m.innerHTML = '<div class="erro"></div>'; m.firstChild.textContent = msgErro(e); }
   };
@@ -149,3 +153,27 @@ export async function cartaoVideo(onde, B) {
   };
   onde.append(d);
 }
+
+// Texto seguro para HTML (inclusive dentro de atributos)
+export const esc = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+// Preenche um <select> com opções criadas pelo DOM (nunca vira HTML)
+export function preencherSelect(sel, itens, vazio) {
+  const atual = sel.value; sel.textContent = "";
+  if (vazio !== undefined) sel.append(new Option(vazio, ""));
+  itens.forEach(([valor, texto]) => sel.append(new Option(texto, valor)));
+  if ([...sel.options].some((o) => o.value === atual)) sel.value = atual;
+}
+// Etiqueta de status segura (só aceita os status conhecidos)
+const ROTULOS = { aguardando: "Aguardando", chamando: "Chamando na TV", atendimento: "Em atendimento", finalizado: "Finalizado" };
+export function etiqueta(status, rotulos) {
+  const s = document.createElement("span"); const ok = Object.prototype.hasOwnProperty.call(ROTULOS, status);
+  s.className = "tag" + (ok ? " " + status : ""); s.textContent = ok ? (rotulos || ROTULOS)[status] || ROTULOS[status] : "—"; return s;
+}
+// Aviso rápido no rodapé (não some quando a lista é redesenhada)
+export function avisoRapido(texto) {
+  let t = document.getElementById("toast");
+  if (!t) { t = document.createElement("div"); t.id = "toast"; t.style.cssText = "position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#145a35;color:#fff;padding:12px 18px;border-radius:12px;font-weight:600;z-index:98;box-shadow:0 4px 14px #0004;max-width:90vw;text-align:center"; document.body.append(t); }
+  t.textContent = texto; t.hidden = false; clearTimeout(t._h); t._h = setTimeout(() => (t.hidden = true), 2200);
+}
+// Enter num campo aciona uma ação (sem bloquear a digitação)
+export function aoEnter(campo, acao) { campo.addEventListener("keydown", (ev) => { if (ev.key === "Enter") { ev.preventDefault(); acao(); } }); }

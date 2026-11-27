@@ -21,7 +21,7 @@ export const NOVO = {
   video: { w: 44, h: 50, tam: 4 },
 };
 export const PADRAO = {
-  fundo: "#0b2239",
+  fundo: "", // vazio = segue a cor do local (fundo escuro na cor escolhida na Administração)
   tempo: 20, // segundos que a chamada fica na tela antes de voltar ao vídeo/descanso
   itens: [
     { id: "i1", tipo: "local", x: 3, y: 3, w: 50, h: 8, tam: 4, cor: "#ffffff", alinha: "left" },
@@ -33,8 +33,10 @@ export const PADRAO = {
   ],
 };
 // Layout inicial do local: fundo escuro na cor escolhida pela administração (se houver)
-import { escurecer, hexOk } from "./cor.js?v=20261127164827";
-export const padraoDoLocal = (local) => { const p = JSON.parse(JSON.stringify(PADRAO)); if (local && hexOk(local.cor)) p.fundo = escurecer(local.cor); return p; };
+import { escurecer, hexOk } from "./cor.js?v=20261127171035";
+export const padraoDoLocal = () => JSON.parse(JSON.stringify(PADRAO));
+// Cor de fundo "automática": tom escuro da cor do local, ou o azul-escuro padrão
+export const fundoAuto = (local) => (local && hexOk(local.cor) ? escurecer(local.cor) : "#0b2239");
 export const copiar = (o) => JSON.parse(JSON.stringify(o));
 export const novoId = () => "i" + Math.random().toString(36).slice(2, 8);
 
@@ -54,12 +56,12 @@ export function aplicar(e, it) {
 }
 // Faz o texto caber no quadro: se passar da caixa, a letra diminui até caber.
 export function encaixar(e, it) {
-  if (it.tipo === "caixa" || it.tipo === "video" || !e.isConnected) return;
+  if (it.tipo === "caixa" || !e.isConnected || (it.tipo === "video" && !e.textContent)) return;
   let f = 1;
   e.style.overflowWrap = "normal";
   e.style.fontSize = `calc(var(--u, 1px) * ${it.tam})`;
-  for (let i = 0; i < 16 && (e.scrollHeight > e.clientHeight + 1 || e.scrollWidth > e.clientWidth + 1); i++) {
-    f *= 0.88; e.style.fontSize = `calc(var(--u, 1px) * ${it.tam * f})`;
+  for (let i = 0; i < 40 && (e.scrollHeight > e.clientHeight + 1 || e.scrollWidth > e.clientWidth + 1); i++) {
+    f *= 0.85; e.style.fontSize = `calc(var(--u, 1px) * ${it.tam * f})`;
   }
   if (e.scrollWidth > e.clientWidth + 1) e.style.overflowWrap = "anywhere";
 }
@@ -86,13 +88,13 @@ export function ajustar(board, largMax, altMax, layout) {
   const w = Math.min(largMax, altMax * 16 / 9), h = w * 9 / 16;
   board.style.width = w + "px"; board.style.height = h + "px";
   board.style.setProperty("--u", h / 100 + "px");
-  if (layout) layout.itens.forEach((it) => { const e = board.querySelector(`[data-id="${it.id}"]`); if (e) encaixar(e, it); });
+  if (layout) layout.itens.forEach((it) => { const e = board.querySelector(`[data-id="${CSS.escape(it.id)}"]`); if (e) encaixar(e, it); });
 }
-export function desenharTudo(board, layout, d) {
-  board.style.background = layout.fundo || "#0b2239";
+export function desenharTudo(board, layout, d, fundo) {
+  board.style.background = layout.fundo || fundo || "#0b2239";
   board.innerHTML = "";
   layout.itens.forEach((it) => { if (!TIPOS[it.tipo]) return; const e = criarElemento(it); board.append(e); preencher(e, it, d); encaixar(e, it); });
 }
 export function atualizarDados(board, layout, d) {
-  layout.itens.forEach((it) => { const e = board.querySelector(`[data-id="${it.id}"]`); if (e) preencher(e, it, d); });
+  layout.itens.forEach((it) => { const e = board.querySelector(`[data-id="${CSS.escape(it.id)}"]`); if (e) preencher(e, it, d); });
 }

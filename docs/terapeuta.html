@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="manifest" href="manifest.json?v=20261127164827"><meta name="theme-color" content="#1f7ae0"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><title>Terapeuta</title><link rel="stylesheet" href="style.css?v=20261127164827"></head>
+<link rel="manifest" href="manifest.json?v=20261127171035"><meta name="theme-color" content="#1f7ae0"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><title>Terapeuta</title><link rel="stylesheet" href="style.css?v=20261127171035"></head>
 <body>
 <header id="topo"></header>
 <main>
@@ -21,21 +21,25 @@
   <div id="extras"></div>
 </main>
 <script type="module">
-import {ouvir,obter,listar,atualizar,MODO,inicioDoDia} from "./store.js?v=20261127164827";
-import {exigir,topo,cartaoSenha,porHorario,infoCrianca,LIVRE} from "./sessao.js?v=20261127164827";
-import {cartaoInstalar} from "./pwa.js?v=20261127164827";
+import {ouvir,obter,listar,atualizar,MODO,inicioDoDia} from "./store.js?v=20261127171035";
+import {exigir,topo,cartaoSenha,porHorario,infoCrianca,LIVRE,preencherSelect,etiqueta} from "./sessao.js?v=20261127171035";
+import {cartaoInstalar} from "./pwa.js?v=20261127171035";
 const $=id=>document.getElementById(id);
 const perfil=await exigir(["terapeuta"]);
 topo(perfil,"Terapeuta");
 if(MODO==="local")$("modo").innerHTML='<div class="aviso">⚠️ Modo teste (sem Firebase): só neste navegador.</div>';
 const B=`locais/${perfil.loc}`,meu=perfil.terapeutaId;
 cartaoSenha($("extras"));
-if(LIVRE&&meu){const tr=document.createElement("p");tr.style.textAlign="center";tr.innerHTML='<a href="#" class="voltar">Trocar de terapeuta</a>';tr.firstChild.onclick=e=>{e.preventDefault();localStorage.removeItem("livreTerapeuta");location.reload()};$("extras").append(tr)}
+if(LIVRE&&meu){const tr=document.createElement("p");tr.style.textAlign="center";tr.innerHTML='<a href="#" class="voltar toque">Trocar de terapeuta</a>';tr.firstChild.onclick=e=>{e.preventDefault();localStorage.removeItem("livreTerapeuta");location.reload()};$("extras").append(tr)}
 cartaoInstalar($("extras"));
 let vistos=new Map(),primeira=true,reg=null,beepCtx=null,ultima=[];
+// Modo livre: a terapeuta escolhida ainda existe? (se foi removida, volta para a escolha)
+if(meu&&LIVRE){const eu=await obter(`${B}/terapeutas/${meu}`);
+  if(!eu){localStorage.removeItem("livreTerapeuta");location.reload();await new Promise(()=>{})}
+  else{const sm=document.querySelector("#topo small");if(sm)sm.textContent=`${perfil.local.nome} · ${eu.nome}`}}
 if(!meu&&LIVRE){
-  const lista=(await listar(`${B}/terapeutas`)).sort((a,b)=>a.nome.localeCompare(b.nome));
-  $("qSel").innerHTML=lista.length?lista.map(x=>`<option value="${x.id}">${x.nome.replace(/</g,"&lt;")}</option>`).join(""):'<option value="">(cadastre terapeutas na Recepção)</option>';
+  ouvir(`${B}/terapeutas`,l=>{const lista=l.sort((a,b)=>a.nome.localeCompare(b.nome));
+    if(lista.length)preencherSelect($("qSel"),lista.map(x=>[x.id,x.nome]));else preencherSelect($("qSel"),[],"(cadastre terapeutas na Recepção)")});
   $("qOk").onclick=()=>{if($("qSel").value){localStorage.setItem("livreTerapeuta",$("qSel").value);location.reload()}};
   $("escolhaLivre").hidden=false;
 }
@@ -51,7 +55,7 @@ else{
     primeira=false;desenharLista();
   },["chegouEm",">=",inicioDoDia()]);
 }
-const minhasDe=l=>l.filter(c=>c.terapeutaId===meu&&c.status!=="finalizado").sort(porHorario);
+const minhasDe=l=>l.filter(c=>c.terapeutaId===meu&&(c.chegouEm||0)>=inicioDoDia()&&c.status!=="finalizado").sort(porHorario);
 
 $("avisos").onclick=async()=>{
   beepCtx=new (window.AudioContext||window.webkitAudioContext)();beepCtx.resume();
@@ -73,7 +77,7 @@ function desenharLista(){
   minhas.forEach(c=>{
     const d=document.createElement("div");d.className="item";
     const hora=new Date(c.chegouEm).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"});
-    d.innerHTML=`<div><b></b><small></small></div><span class="tag ${c.status}">${c.status==="atendimento"?"Em atendimento":c.status==="chamando"?"Chamando":"Aguardando"}</span>`;
+    d.innerHTML=`<div><b></b><small></small></div>`;d.append(etiqueta(c.status,{aguardando:"Aguardando",chamando:"Chamando",atendimento:"Em atendimento",finalizado:"Finalizado"}));
     d.querySelector("b").textContent=c.crianca;d.querySelector("small").textContent=`${c.terapiaNome?c.terapiaNome+" · ":""}${infoCrianca(c)}`;
     const acoes=document.createElement("div");
     const b=document.createElement("button");
@@ -82,4 +86,5 @@ function desenharLista(){
     acoes.append(b);d.append(acoes);box.append(d);
   });
 }
+setInterval(()=>{try{desenharLista()}catch{}},60000); // vira o dia sem recarregar
 </script></body></html>

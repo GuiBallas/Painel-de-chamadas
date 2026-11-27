@@ -3,14 +3,15 @@ service cloud.firestore {
   match /databases/{database}/documents {
 
     function logado() { return request.auth != null; }
-    function perfil() { return get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data; }
-    function membro(loc) {
-      return logado()
-        && exists(/databases/$(database)/documents/usuarios/$(request.auth.uid))
-        && perfil().loc == loc;
-    }
+    function caminhoUsuario(uid) { return /databases/$(database)/documents/usuarios/$(uid); }
+    function temPerfil() { return logado() && exists(caminhoUsuario(request.auth.uid)); }
+    function perfil() { return get(caminhoUsuario(request.auth.uid)).data; }
+    // O local de teste "demo" (modo livre) NUNCA conta como local de verdade para login/equipe.
+    function membro(loc) { return loc != 'demo' && temPerfil() && perfil().loc == loc; }
     function admin(loc) { return membro(loc) && perfil().papel == 'admin'; }
     function recep(loc) { return membro(loc) && perfil().papel in ['admin', 'recepcao']; }
+    function slugDo(loc) { return get(/databases/$(database)/documents/locais/$(loc)).data.slug; }
+    function statusValido(s) { return s in ['aguardando', 'chamando', 'atendimento', 'finalizado']; }
 
     // Convites: o link (token secreto) permite criar UM acesso, uma vez, dentro do prazo.
     function conviteValido(tok, d) {
@@ -28,7 +29,7 @@ service cloud.firestore {
     // Quem é quem: cada pessoa lê só o próprio cadastro; o admin gerencia a equipe do seu local.
     match /usuarios/{uid} {
       allow read: if logado() && (request.auth.uid == uid || admin(resource.data.loc));
-      allow create: if logado() && (
+      allow create: if logado() && request.resource.data.loc != 'demo' && (
         admin(request.resource.data.loc)
         || (request.auth.uid == uid
             && request.resource.data.papel == 'admin'
@@ -43,27 +44,28 @@ service cloud.firestore {
       allow delete: if logado() && admin(resource.data.loc) && uid != request.auth.uid;
     }
 
-    // Garante que o nome do local (slug) seja único, sem ninguém poder ler/listar nomes.
+    // Garante que o "slug" do local seja único, sem ninguém poder ler/listar.
     match /nomes/{slug} {
-      allow create: if logado()
+      allow create: if logado() && request.resource.data.loc != 'demo'
         && !exists(/databases/$(database)/documents/locais/$(request.resource.data.loc))
         && getAfter(/databases/$(database)/documents/locais/$(request.resource.data.loc)).data.donoUid == request.auth.uid
         && getAfter(/databases/$(database)/documents/locais/$(request.resource.data.loc)).data.slug == slug;
     }
 
-    // Login da equipe sem e-mail: guarda só a "versão" da senha de cada usuário (sem segredos).
-    // A chave é "usuario.slugdolocal"; o admin só mexe nas chaves do próprio local.
+    // Login da equipe sem e-mail: guarda SÓ a "versão" da senha ({v}); não revela o código do local.
+    // A chave é "usuario.slugdolocal"; só o admin daquele local (ou a pessoa ao aceitar o convite) mexe nela.
     match /acessos/{chave} {
       allow get: if true;
-      allow create: if logado()
-        && chave.split('[.]')[1] == get(/databases/$(database)/documents/locais/$(request.resource.data.loc)).data.slug
-        && (admin(request.resource.data.loc)
-            // ou a própria pessoa que acabou de aceitar um convite (cria só a chave do próprio usuário)
-            || (getAfter(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data.loc == request.resource.data.loc
-                && getAfter(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data.usuario == chave.split('[.]')[0]
-                && getAfter(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data.v == request.resource.data.v));
-      allow update: if logado() && admin(resource.data.loc) && request.resource.data.loc == resource.data.loc;
-      allow delete: if logado() && admin(resource.data.loc);
+      allow create: if logado() && request.resource.data.keys().hasOnly(['v']) && (
+        (temPerfil() && admin(perfil().loc) && chave.split('[.]')[1] == slugDo(perfil().loc))
+        || (!exists(caminhoUsuario(request.auth.uid))
+            && getAfter(caminhoUsuario(request.auth.uid)).data.loc != 'demo'
+            && getAfter(caminhoUsuario(request.auth.uid)).data.usuario == chave.split('[.]')[0]
+            && getAfter(caminhoUsuario(request.auth.uid)).data.v == request.resource.data.v
+            && chave.split('[.]')[1] == slugDo(getAfter(caminhoUsuario(request.auth.uid)).data.loc)));
+      allow update: if logado() && request.resource.data.keys().hasOnly(['v'])
+        && temPerfil() && admin(perfil().loc) && chave.split('[.]')[1] == slugDo(perfil().loc);
+      allow delete: if logado() && temPerfil() && admin(perfil().loc) && chave.split('[.]')[1] == slugDo(perfil().loc);
     }
 
     match /convites/{tok} {
@@ -76,32 +78,36 @@ service cloud.firestore {
             && request.resource.data.usado == true
             && request.resource.data.usadoPor == request.auth.uid
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['usado', 'usadoPor', 'usadoEm'])
-            && getAfter(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data.convite == tok));
+            && getAfter(caminhoUsuario(request.auth.uid)).data.convite == tok));
       allow delete: if logado() && admin(resource.data.loc);
     }
 
-    // Trava: o primeiro local cria este documento junto; depois dele ninguém cria outro local.
-    // (Para reabrir o cadastro, o dono apaga este documento manualmente no console do Firebase.)
+    // Trava: criada junto com o primeiro local (ou depois, pelo admin); a partir dela ninguém cria outro local.
+    // Não guarda o código do local. Para reabrir o cadastro, apague este documento no console do Firebase.
     match /sistema/{doc} {
       allow get: if true;
       allow create: if logado() && doc == 'fechado'
-        && request.resource.data.keys().hasOnly(['loc', 'criadoEm'])
-        && (admin(request.resource.data.loc)
-            || (!exists(/databases/$(database)/documents/locais/$(request.resource.data.loc))
-                && getAfter(/databases/$(database)/documents/locais/$(request.resource.data.loc)).data.donoUid == request.auth.uid));
+        && request.resource.data.keys().hasOnly(['criadoEm'])
+        && getAfter(caminhoUsuario(request.auth.uid)).data.papel == 'admin'
+        && getAfter(caminhoUsuario(request.auth.uid)).data.loc != 'demo';
     }
 
-    // MODO LIVRE (teste): o local "demo" é aberto, sem login. Apague este bloco ao usar o sistema com senha.
+    // MODO LIVRE (teste): o local "demo" é aberto, sem login. Não pode ser apagado nem "tomado".
+    // Apague este bloco ao usar o sistema com senha.
     match /locais/demo {
-      allow read, write: if true;
-      match /{tudo=**} { allow read, write: if true; }
+      allow read: if true;
+      allow create: if request.resource.data.donoUid == 'livre';
+      allow update: if request.resource.data.donoUid == resource.data.donoUid
+                    && request.resource.data.slug == resource.data.slug;
+      // só o que está DENTRO do local de teste (pelo menos um nível abaixo); o documento do local não entra aqui
+      match /{sub}/{resto=**} { allow read, write: if true; }
     }
 
     match /locais/{loc} {
       // A TV lê o nome do local só por saber o código (não é possível listar locais).
       allow get: if true;
       allow list: if false;
-      allow create: if logado() && request.resource.data.donoUid == request.auth.uid
+      allow create: if loc != 'demo' && logado() && request.resource.data.donoUid == request.auth.uid
         && !exists(/databases/$(database)/documents/sistema/fechado);
       allow update: if admin(loc) && request.resource.data.slug == resource.data.slug
                     && request.resource.data.donoUid == resource.data.donoUid;
@@ -109,7 +115,7 @@ service cloud.firestore {
       // Dados internos (chave dos avisos no celular): só a equipe do local.
       match /privado/{doc} {
         allow read: if membro(loc);
-        allow create: if logado()
+        allow create: if logado() && loc != 'demo'
           && getAfter(/databases/$(database)/documents/locais/$(loc)).data.donoUid == request.auth.uid;
         allow update: if admin(loc);
       }
@@ -121,11 +127,18 @@ service cloud.firestore {
       match /terapias/{id}   { allow read: if membro(loc); allow write: if recep(loc); }
       match /terapeutas/{id} { allow read: if membro(loc); allow write: if recep(loc); }
 
-      // Chamadas: a TV só lê (pelo código); recepção cria/apaga; qualquer da equipe atualiza o status.
+      // Chamadas: a TV só lê (pelo código). Recepção cria/altera/apaga.
+      // Terapeuta só muda o andamento (status/início/fim) das PRÓPRIAS crianças.
       match /chamadas/{id} {
         allow read: if true;
-        allow create, delete: if recep(loc);
-        allow update: if membro(loc);
+        allow create: if recep(loc) && request.resource.data.status == 'aguardando';
+        allow delete: if recep(loc);
+        allow update: if statusValido(request.resource.data.status) && (
+          recep(loc)
+          || (membro(loc) && perfil().papel == 'terapeuta'
+              && resource.data.terapeutaId == perfil().terapeutaId
+              && request.resource.data.status in ['atendimento', 'finalizado']
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'inicioTs', 'fimTs'])));
       }
     }
   }
