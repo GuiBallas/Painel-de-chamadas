@@ -17,7 +17,7 @@
     <h2>Local criado ✅</h2>
     <p>Este é o <b>código do local</b>. Digite-o na TV para ela mostrar as chamadas deste local. Guarde-o.</p>
     <div class="codigo" id="codigo"></div>
-    <div class="row" style="margin-top:14px"><button id="seguir">Entrar no painel da recepção</button></div>
+    <div class="row" style="margin-top:14px"><button id="seguir">Entrar na administração</button></div>
   </div>
 </main>
 <script type="module">
@@ -50,5 +50,5 @@ $("criar").onclick=async()=>{
     $("form").hidden=true;$("pronto").hidden=false;$("codigo").textContent=formatarCodigo(cod);
   }catch(e){$("msg").innerHTML='<div class="erro"></div>';$("msg").firstChild.textContent=msgErro(e);$("criar").disabled=false}
 };
-$("seguir").onclick=()=>location.href="recepcao.html";
+$("seguir").onclick=()=>location.href="admin.html";
 </script></body></html>

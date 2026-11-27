@@ -1,7 +1,17 @@
 // Ajudantes de sessão: exige login, descobre o local do usuário, monta o topo.
 import { onUser, obter, sair, trocarSenha } from "./store.js";
 
-export const destino = (papel) => (papel === "terapeuta" ? "terapeuta.html" : "recepcao.html");
+export const destino = (papel) => (papel === "terapeuta" ? "terapeuta.html" : papel === "admin" ? "admin.html" : "recepcao.html");
+export const hhmm = (ts) => new Date(ts).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+// ordem da agenda: horário marcado primeiro (se houver), depois ordem de chegada
+export const porHorario = (a, b) => (a.horario || "99:99").localeCompare(b.horario || "99:99") || (a.chegouEm || 0) - (b.chegouEm || 0);
+// texto de apoio de uma criança: horário marcado · chegou · iniciou · terminou
+export const infoCrianca = (c) => [
+  c.horario ? "horário " + c.horario : "",
+  "chegou " + hhmm(c.chegouEm),
+  c.inicioTs ? "iniciou " + hhmm(c.inicioTs) : "",
+  c.fimTs ? "terminou " + hhmm(c.fimTs) : "",
+].filter(Boolean).join(" · ");
 const ALFABETO = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // sem 0/O/1/I para não confundir
 export function gerarCodigo(n = 8) {
   const b = new Uint32Array(n); crypto.getRandomValues(b);

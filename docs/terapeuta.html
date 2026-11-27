@@ -21,7 +21,7 @@
 </main>
 <script type="module">
 import {ouvir,obter,atualizar,MODO,inicioDoDia} from "./store.js";
-import {exigir,topo,cartaoSenha} from "./sessao.js";
+import {exigir,topo,cartaoSenha,porHorario,infoCrianca} from "./sessao.js";
 const $=id=>document.getElementById(id);
 const perfil=await exigir(["terapeuta"]);
 topo(perfil,"Terapeuta");
@@ -41,7 +41,7 @@ else{
     primeira=false;desenharLista();
   },["chegouEm",">=",inicioDoDia()]);
 }
-const minhasDe=l=>l.filter(c=>c.terapeutaId===meu&&c.status!=="finalizado").sort((a,b)=>a.chegouEm-b.chegouEm);
+const minhasDe=l=>l.filter(c=>c.terapeutaId===meu&&c.status!=="finalizado").sort(porHorario);
 
 $("avisos").onclick=async()=>{
   beepCtx=new (window.AudioContext||window.webkitAudioContext)();beepCtx.resume();
@@ -52,7 +52,7 @@ function bip(){if(!beepCtx)return;const t=beepCtx.currentTime,o=beepCtx.createOs
 async function avisar(c){
   navigator.vibrate?.([300,150,300,150,600]);bip();
   if("Notification" in window&&Notification.permission==="granted"){
-    const o={body:`${c.crianca} chegou e está aguardando.`,vibrate:[300,150,300,150,600],tag:c.id,renotify:true,requireInteraction:true};
+    const o={body:`${c.crianca} chegou${c.horario?" (horário "+c.horario+")":""} e está aguardando.`,vibrate:[300,150,300,150,600],tag:c.id,renotify:true,requireInteraction:true};
     try{reg?await reg.showNotification("Criança chegou",o):new Notification("Criança chegou",o)}catch{}
   }
 }
@@ -64,11 +64,11 @@ function desenharLista(){
     const d=document.createElement("div");d.className="item";
     const hora=new Date(c.chegouEm).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"});
     d.innerHTML=`<div><b></b><small></small></div><span class="tag ${c.status}">${c.status==="atendimento"?"Em atendimento":c.status==="chamando"?"Chamando":"Aguardando"}</span>`;
-    d.querySelector("b").textContent=c.crianca;d.querySelector("small").textContent=`${c.terapiaNome?c.terapiaNome+" · ":""}chegou ${hora}`;
+    d.querySelector("b").textContent=c.crianca;d.querySelector("small").textContent=`${c.terapiaNome?c.terapiaNome+" · ":""}${infoCrianca(c)}`;
     const acoes=document.createElement("div");
     const b=document.createElement("button");
-    if(c.status!=="atendimento"){b.className="ok";b.textContent="Iniciar atendimento";b.onclick=()=>atualizar(`${B}/chamadas/${c.id}`,{status:"atendimento"})}
-    else{b.className="ghost";b.textContent="Finalizar";b.onclick=()=>atualizar(`${B}/chamadas/${c.id}`,{status:"finalizado"})}
+    if(c.status!=="atendimento"){b.className="ok";b.textContent="Iniciar atendimento";b.onclick=()=>atualizar(`${B}/chamadas/${c.id}`,{status:"atendimento",inicioTs:Date.now()})}
+    else{b.className="ghost";b.textContent="Finalizar";b.onclick=()=>atualizar(`${B}/chamadas/${c.id}`,{status:"finalizado",fimTs:Date.now()})}
     acoes.append(b);d.append(acoes);box.append(d);
   });
 }

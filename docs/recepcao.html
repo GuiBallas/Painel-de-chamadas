@@ -16,6 +16,8 @@
     <input id="nome" placeholder="Nome de quem será chamado" autocomplete="off">
     <label>Terapeuta</label>
     <select id="ter"></select>
+    <label>Horário da terapia</label>
+    <input id="horario" type="time">
     <div class="row" style="margin-top:12px"><button class="ok" id="chegou">Avisar terapeuta: chegou</button></div>
   </div>
   <div class="card">
@@ -42,7 +44,7 @@
 </main>
 <script type="module">
 import {ouvir,obter,criar,atualizar,apagar,MODO,inicioDoDia} from "./store.js";
-import {exigir,topo,formatarCodigo,cartaoSenha} from "./sessao.js";
+import {exigir,topo,formatarCodigo,cartaoSenha,porHorario,infoCrianca} from "./sessao.js";
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;");
 const perfil=await exigir(["admin","recepcao"]);
@@ -91,29 +93,29 @@ $("chegou").onclick=async()=>{
   const nome=$("nome").value.trim(),t=ters.find(x=>x.id===$("ter").value);
   if(!nome||!t){alert("Informe o nome da criança e a terapeuta.");return}
   const terapia=nomeTerapia(t.terapiaId);
-  await criar(`${B}/chamadas`,{crianca:nome,terapeutaId:t.id,terapeutaNome:t.nome,terapiaNome:terapia,status:"aguardando",chegouEm:Date.now(),avisoTs:Date.now()});
-  ntfy(t.id,"Criança chegou",`${nome} chegou${terapia?" ("+terapia+")":""} e está aguardando.`);
-  $("nome").value="";$("nome").focus();
+  await criar(`${B}/chamadas`,{crianca:nome,terapeutaId:t.id,terapeutaNome:t.nome,terapiaNome:terapia,status:"aguardando",horario:$("horario").value,chegouEm:Date.now(),avisoTs:Date.now()});
+  ntfy(t.id,"Criança chegou",`${nome} chegou${terapia?" ("+terapia+")":""}${$("horario").value?" · horário "+$("horario").value:""} e está aguardando.`);
+  $("nome").value="";$("horario").value="";$("nome").focus();
 };
 
 ouvir(`${B}/chamadas`,l=>{chamadas=l;desenhar()},["chegouEm",">=",inicioDoDia()]);
 const rotulo={aguardando:"Aguardando",chamando:"Chamando na TV",atendimento:"Em atendimento",finalizado:"Finalizado"};
 function desenhar(){
-  const doDia=chamadas.filter(c=>c.status!=="finalizado").sort((a,b)=>a.chegouEm-b.chegouEm);
+  const doDia=chamadas.filter(c=>c.status!=="finalizado").sort(porHorario);
   const box=$("lista");box.innerHTML="";
   if(!doDia.length){box.innerHTML='<div class="vazio">Nenhuma criança na fila.</div>';return}
   doDia.forEach(c=>{
     const d=document.createElement("div");d.className="item";
     const hora=new Date(c.chegouEm).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"});
     d.innerHTML=`<div><b></b><small></small></div><span class="tag ${c.status}">${rotulo[c.status]}</span>`;
-    d.querySelector("b").textContent=c.crianca;d.querySelector("small").textContent=`${c.terapeutaNome}${c.terapiaNome?" · "+c.terapiaNome:""} · chegou ${hora}`;
+    d.querySelector("b").textContent=c.crianca;d.querySelector("small").textContent=`${c.terapeutaNome}${c.terapiaNome?" · "+c.terapiaNome:""} · ${infoCrianca(c)}`;
     const acoes=document.createElement("div");acoes.className="row";
     const avisar=document.createElement("button");avisar.textContent="🔔 Avisar terapeuta";
     avisar.onclick=()=>{atualizar(`${B}/chamadas/${c.id}`,{avisoTs:Date.now()});ntfy(c.terapeutaId,"Criança chegou",`${c.crianca} está aguardando.`);
       avisar.textContent="✅ Aviso enviado";setTimeout(()=>avisar.textContent="🔔 Avisar terapeuta",1500)};
     const chamar=document.createElement("button");chamar.className="warn";chamar.textContent=c.status==="chamando"?"🔊 Chamar de novo":"🔊 Chamar na TV";
     chamar.onclick=()=>atualizar(`${B}/chamadas/${c.id}`,{status:"chamando",chamadaTs:Date.now(),destino:$("destino").value});
-    const fim=document.createElement("button");fim.className="ghost";fim.textContent="Finalizar";fim.onclick=()=>atualizar(`${B}/chamadas/${c.id}`,{status:"finalizado"});
+    const fim=document.createElement("button");fim.className="ghost";fim.textContent="Finalizar";fim.onclick=()=>atualizar(`${B}/chamadas/${c.id}`,{status:"finalizado",fimTs:Date.now()});
     acoes.append(avisar,chamar,fim);d.append(acoes);box.append(d);
   });
 }

@@ -4,7 +4,12 @@
 <body>
 <header id="topo"></header>
 <main>
-  <p><a class="voltar" href="recepcao.html">← Voltar para a recepção</a></p>
+  <p><a class="voltar" href="recepcao.html">🧾 Abrir a tela da recepção</a></p>
+  <div class="card">
+    <h2>Hoje, por terapeuta</h2>
+    <p style="margin:0 0 10px;color:var(--mut)">Todas as terapeutas e as crianças de cada uma, com horário marcado, chegada e início da terapia.</p>
+    <div id="geral"></div>
+  </div>
   <div class="card">
     <h2>Código do local</h2>
     <p style="margin:0 0 10px;color:var(--mut)">Digite na TV (Painel) para ela mostrar as chamadas deste local.</p>
@@ -31,16 +36,34 @@
   <div id="extras"></div>
 </main>
 <script type="module">
-import {ouvir,listar,obter,definir,apagar,criarContaEquipe} from "./store.js";
-import {exigir,topo,formatarCodigo,msgErro,slug,chaveAcesso,emailEquipe,cartaoSenha} from "./sessao.js";
+import {ouvir,listar,obter,definir,apagar,criarContaEquipe,inicioDoDia} from "./store.js";
+import {exigir,topo,formatarCodigo,msgErro,slug,chaveAcesso,emailEquipe,cartaoSenha,porHorario,infoCrianca} from "./sessao.js";
 const $=id=>document.getElementById(id);
 const perfil=await exigir(["admin"]);
 topo(perfil,"Administração");
 const loc=perfil.loc,B=`locais/${loc}`,sl=perfil.local.slug;
 $("codigoLocal").textContent=formatarCodigo(loc);$("nomeLocal").textContent=perfil.email;
-let ters=[];
+let ters=[],hoje=[],terapias=[];
 const esc=s=>String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;");
-ouvir(`${B}/terapeutas`,l=>{ters=l.sort((a,b)=>a.nome.localeCompare(b.nome));$("eqTer").innerHTML=ters.map(t=>`<option value="${t.id}">${esc(t.nome)}</option>`).join("");desenharEquipe()});
+ouvir(`${B}/terapeutas`,l=>{ters=l.sort((a,b)=>a.nome.localeCompare(b.nome));$("eqTer").innerHTML=ters.map(t=>`<option value="${t.id}">${esc(t.nome)}</option>`).join("");desenharEquipe();desenharGeral()});
+ouvir(`${B}/terapias`,l=>{terapias=l;desenharGeral()});
+ouvir(`${B}/chamadas`,l=>{hoje=l;desenharGeral()},["chegouEm",">=",inicioDoDia()]);
+const nomes_status={aguardando:"Aguardando",chamando:"Chamando na TV",atendimento:"Em atendimento",finalizado:"Finalizada"};
+function desenharGeral(){
+  const box=$("geral");box.innerHTML="";
+  if(!ters.length){box.innerHTML='<div class="vazio">Nenhuma terapeuta cadastrada ainda (cadastre na Recepção).</div>';return}
+  ters.forEach(t=>{
+    const lista=hoje.filter(c=>c.terapeutaId===t.id).sort(porHorario);
+    const terapia=terapias.find(x=>x.id===t.terapiaId)?.nome;
+    const bloco=document.createElement("div");bloco.style.marginBottom="16px";
+    bloco.innerHTML="<b></b><div class=\"l\"></div>";
+    bloco.querySelector("b").textContent=t.nome+(terapia?" — "+terapia:"")+` (${lista.length})`;
+    const l=bloco.querySelector(".l");
+    if(!lista.length)l.innerHTML='<div class="vazio">Nenhuma criança hoje.</div>';
+    lista.forEach(c=>{const d=document.createElement("div");d.className="item";d.innerHTML=`<div><b></b><small></small></div><span class="tag ${c.status}">${nomes_status[c.status]||c.status}</span>`;d.querySelector("b").textContent=c.crianca;d.querySelector("small").textContent=infoCrianca(c);l.append(d)});
+    box.append(bloco);
+  });
+}
 const emsg=(t,ok)=>{$("eqMsg").innerHTML=`<div class="${ok?"ok-msg":"erro"}"></div>`;$("eqMsg").firstChild.textContent=t};
 $("eqPapel").onchange=()=>$("eqTerBox").hidden=$("eqPapel").value!=="terapeuta";
 
