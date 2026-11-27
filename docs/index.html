@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="manifest" href="manifest.json?v=20261127171035"><meta name="theme-color" content="#1f7ae0"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><title>Painel de Chamadas</title><link rel="stylesheet" href="style.css?v=20261127171035"></head>
+<link rel="manifest" href="manifest.json?v=20261127171701"><meta name="theme-color" content="#1f7ae0"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><title>Painel de Chamadas</title><link rel="stylesheet" href="style.css?v=20261127171701"></head>
 <body>
 <header><h1>Painel de Chamadas</h1></header>
 <main>
@@ -11,10 +11,10 @@
   <p style="text-align:center;color:var(--mut);font-size:.75rem;margin-top:24px" id="versao"></p>
 </main>
 <script type="module">
-import {MODO} from "./store.js?v=20261127171035";
-import "./cor.js?v=20261127171035";
-import {ACESSO_LIVRE} from "./config.js?v=20261127171035";
-import {VERSAO} from "./sessao.js?v=20261127171035";
+import {MODO} from "./store.js?v=20261127171701";
+import "./cor.js?v=20261127171701";
+import {ACESSO_LIVRE} from "./config.js?v=20261127171701";
+import {VERSAO} from "./sessao.js?v=20261127171701";
 const livre=[["tv.html","📺 Painel da TV","Fica na TV da sala de espera. Mostra e fala o nome de quem é chamado."],["recepcao.html","🧾 Recepção","Registrar a chegada, avisar a terapeuta e chamar na TV."],["terapeuta.html","🩺 Terapeuta","Para o celular da terapeuta: recebe o aviso de que a criança chegou."],["admin.html","⚙️ Administração","Cor, configurar a TV, visão geral e backup."]];
 const normal=[["tv.html","📺 Painel da TV","Para a TV da sala de espera: digite o código do local."],["entrar.html","🔑 Entrar","Recepção, terapeutas e administração: entre com usuário e senha."]];
 document.getElementById("links").innerHTML=(ACESSO_LIVRE?livre:normal).map(([h,t,d])=>`<a href="${h}"><b>${t}</b>${d}</a>`).join("");

@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="manifest" href="manifest.json?v=20261127171035"><meta name="theme-color" content="#1f7ae0"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><title>TV - Chamadas</title>
-<link rel="stylesheet" href="style.css?v=20261127171035">
+<link rel="manifest" href="manifest.json?v=20261127171701"><meta name="theme-color" content="#1f7ae0"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><title>TV - Chamadas</title>
+<link rel="stylesheet" href="style.css?v=20261127171701">
 <style>
 [hidden]{display:none!important}
 *{box-sizing:border-box}
@@ -30,12 +30,12 @@ body{margin:0;height:100vh;font-family:system-ui,Segoe UI,Roboto,sans-serif;back
 <div id="tela"><div id="board" class="tvboard"></div></div>
 <button id="trocar">trocar local</button>
 <script type="module">
-import {ouvir,obter,ouvirDoc,inicioDoDia} from "./store.js?v=20261127171035";
-import {PADRAO,copiar,ajustar,desenharTudo,atualizarDados,fundoAuto} from "./tvlayout.js?v=20261127171035";
-import {parseYT,carregarYT,opcoesPlayer} from "./yt.js?v=20261127171035";
-import {escurecer,hexOk} from "./cor.js?v=20261127171035";
-import {padraoDoLocal} from "./tvlayout.js?v=20261127171035";
-import {limparCodigo,formatarCodigo,LIVRE,garantirLocalLivre} from "./sessao.js?v=20261127171035";
+import {ouvir,obter,ouvirDoc,inicioDoDia} from "./store.js?v=20261127171701";
+import {PADRAO,copiar,ajustar,desenharTudo,atualizarDados,fundoAuto} from "./tvlayout.js?v=20261127171701";
+import {parseYT,carregarYT,opcoesPlayer} from "./yt.js?v=20261127171701";
+import {escurecer,hexOk} from "./cor.js?v=20261127171701";
+import {padraoDoLocal} from "./tvlayout.js?v=20261127171701";
+import {limparCodigo,formatarCodigo,LIVRE,garantirLocalLivre} from "./sessao.js?v=20261127171701";
 const $=id=>document.getElementById(id);
 // ---- quadro da TV (layout definido pela administração) ----
 let layout=copiar(PADRAO);

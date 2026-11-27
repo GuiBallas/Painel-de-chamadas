@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="manifest" href="manifest.json?v=20261127171035"><meta name="theme-color" content="#1f7ae0"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><title>Administração</title><link rel="stylesheet" href="style.css?v=20261127171035"></head>
+<link rel="manifest" href="manifest.json?v=20261127171701"><meta name="theme-color" content="#1f7ae0"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><title>Administração</title><link rel="stylesheet" href="style.css?v=20261127171701"></head>
 <body>
 <header id="topo"></header>
 <main>
@@ -56,9 +56,9 @@
   <div id="extras"></div>
 </main>
 <script type="module">
-import {ouvir,listar,obter,definir,criar,apagar,atualizar,criarContaEquipe,inicioDoDia} from "./store.js?v=20261127171035";
-import {aplicarCor,PADRAO_COR,hexOk,lum} from "./cor.js?v=20261127171035";
-import {LIVRE,esc,preencherSelect,etiqueta,avisoRapido,exigir,topo,formatarCodigo,msgErro,slug,chaveAcesso,emailEquipe,cartaoSenha,porHorario,infoCrianca,gerarCodigo,grupoCopiar} from "./sessao.js?v=20261127171035";
+import {ouvir,listar,obter,definir,criar,apagar,atualizar,criarContaEquipe,inicioDoDia} from "./store.js?v=20261127171701";
+import {aplicarCor,PADRAO_COR,hexOk,lum} from "./cor.js?v=20261127171701";
+import {LIVRE,esc,preencherSelect,etiqueta,avisoRapido,exigir,topo,formatarCodigo,msgErro,slug,chaveAcesso,emailEquipe,cartaoSenha,porHorario,infoCrianca,gerarCodigo,grupoCopiar} from "./sessao.js?v=20261127171701";
 const $=id=>document.getElementById(id);
 const perfil=await exigir(["admin"]);
 topo(perfil,"Administração");

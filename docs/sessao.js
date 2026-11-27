@@ -1,8 +1,8 @@
 // Ajudantes de sessão: exige login, descobre o local do usuário, monta o topo.
-import { onUser, obter, sair, trocarSenha, definir } from "./store.js?v=20261127171035";
-import { ACESSO_LIVRE } from "./config.js?v=20261127171035";
-import { parseYT } from "./yt.js?v=20261127171035";
-import { aplicarCor } from "./cor.js?v=20261127171035";
+import { onUser, obter, sair, trocarSenha, definir } from "./store.js?v=20261127171701";
+import { ACESSO_LIVRE } from "./config.js?v=20261127171701";
+import { parseYT } from "./yt.js?v=20261127171701";
+import { aplicarCor } from "./cor.js?v=20261127171701";
 
 export const destino = (papel) => (papel === "terapeuta" ? "terapeuta.html" : papel === "admin" ? "admin.html" : "recepcao.html");
 export const hhmm = (ts) => new Date(ts).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
@@ -97,7 +97,7 @@ export async function exigir(papeis) {
 
 export function topo(perfil, titulo) {
   const h = document.getElementById("topo");
-  h.innerHTML = '<div><h1></h1><small></small></div>' + (ACESSO_LIVRE ? '<a class="voltar" href="index.html">← início</a>' : '<button class="ghost" id="sair">Sair</button>');
+  h.innerHTML = '<div><h1></h1><small></small></div>' + (ACESSO_LIVRE ? '<a class="voltar toque" href="index.html">← início</a>' : '<button class="ghost" id="sair">Sair</button>');
   h.querySelector("h1").textContent = titulo;
   h.querySelector("small").textContent = `${perfil.local.nome} · ${perfil.nome || perfil.email}`;
   const sairBtn = h.querySelector("#sair");

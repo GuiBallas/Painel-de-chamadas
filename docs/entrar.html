@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="manifest" href="manifest.json?v=20261127171035"><meta name="theme-color" content="#1f7ae0"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><title>Entrar</title><link rel="stylesheet" href="style.css?v=20261127171035"></head>
+<link rel="manifest" href="manifest.json?v=20261127171701"><meta name="theme-color" content="#1f7ae0"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><title>Entrar</title><link rel="stylesheet" href="style.css?v=20261127171701"></head>
 <body>
 <header><h1>Entrar</h1><a class="voltar" href="index.html">início</a></header>
 <main>
@@ -22,10 +22,10 @@
   </div>
 </main>
 <script type="module">
-import "./cor.js?v=20261127171035";
-import "./pwa.js?v=20261127171035";
-import {entrar,obter,recuperarSenha,onUser,MODO} from "./store.js?v=20261127171035";
-import {destino,msgErro,slug,chaveAcesso,emailEquipe,SLUG_UNICO} from "./sessao.js?v=20261127171035";
+import "./cor.js?v=20261127171701";
+import "./pwa.js?v=20261127171701";
+import {entrar,obter,recuperarSenha,onUser,MODO} from "./store.js?v=20261127171701";
+import {destino,msgErro,slug,chaveAcesso,emailEquipe,SLUG_UNICO} from "./sessao.js?v=20261127171701";
 const $=id=>document.getElementById(id);
 if(MODO==="local")$("modo").innerHTML='<div class="aviso">⚠️ Modo teste (sem Firebase).</div>';
 const msg=(f,t,ok)=>{const m=$(f).querySelector(".msg");m.innerHTML=`<div class="${ok?"ok-msg":"erro"}"></div>`;m.firstChild.textContent=t};
