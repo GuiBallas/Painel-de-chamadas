@@ -5,7 +5,7 @@
 <header><h1>Criar meu local</h1><a class="voltar" href="index.html">início</a></header>
 <main>
   <div class="card" id="form">
-    <p>Você será o <b>administrador</b> do local: cadastra terapias, terapeutas e a equipe. A equipe entra com o <b>nome do local</b>, um usuário e uma senha, sem precisar de e-mail.</p>
+    <p>Você será o <b>administrador</b> do local: cadastra terapias, terapeutas e a equipe. A equipe entra com o <b>seu e-mail</b> (de administrador), um usuário e uma senha, sem precisar de e-mail própria. O nome do local pode ser qualquer um.</p>
     <label>Nome do local</label><input id="local" placeholder="Nome do local" autocomplete="off">
     <label>Seu nome</label><input id="nome" autocomplete="name">
     <label>Seu e-mail (só para recuperar a senha)</label><input id="email" type="email" autocomplete="email">
@@ -22,7 +22,7 @@
 </main>
 <script type="module">
 import {criarConta,entrar,lote} from "./store.js";
-import {gerarCodigo,formatarCodigo,msgErro,slug} from "./sessao.js";
+import {gerarCodigo,formatarCodigo,msgErro,chaveEmail} from "./sessao.js";
 const $=id=>document.getElementById(id);
 $("criar").onclick=async()=>{
   const local=$("local").value.trim(),nome=$("nome").value.trim(),email=$("email").value.trim(),senha=$("senha").value;
@@ -30,8 +30,7 @@ $("criar").onclick=async()=>{
   if(!local||!nome||!email||!senha){$("msg").innerHTML='<div class="erro">Preencha todos os campos.</div>';return}
   $("criar").disabled=true;
   try{
-    const sl=slug(local);
-    if(!sl)throw {message:"Escolha um nome de local com letras ou números."};
+    const sl=chaveEmail(email);
     let uid;
     try{uid=await criarConta(email,senha)}
     catch(e){if(/email-already-in-use/.test(e.code||"")){try{uid=await entrar(email,senha)}catch{throw e}}else throw e}
@@ -47,7 +46,7 @@ $("criar").onclick=async()=>{
         ]);ultimo=null;break;
       }catch(e){ultimo=e}
     }
-    if(ultimo)throw (/permission/.test(ultimo.code||"")?{message:"Já existe um local com esse nome (ou este e-mail já administra outro local). Escolha outro nome."}:ultimo);
+    if(ultimo)throw (/permission/.test(ultimo.code||"")?{message:"Não foi possível criar o local. Ou este e-mail já administra um local (use \"Entrar no meu local\"), ou as regras do Firestore ainda não foram publicadas."}:ultimo);
     $("form").hidden=true;$("pronto").hidden=false;$("codigo").textContent=formatarCodigo(cod);
   }catch(e){$("msg").innerHTML='<div class="erro"></div>';$("msg").firstChild.textContent=msgErro(e);$("criar").disabled=false}
 };

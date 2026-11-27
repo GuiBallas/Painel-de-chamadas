@@ -6,7 +6,7 @@
 <main>
   <div id="modo"></div>
   <div class="card" id="fEquipe">
-    <label>Nome do local</label><input id="local" autocomplete="organization">
+    <label>E-mail do administrador do local</label><input id="local" type="email" autocomplete="off" placeholder="e-mail de quem criou o local">
     <label>Usuário</label><input id="usuario" autocomplete="username" autocapitalize="none">
     <label>Senha</label><input id="senha" type="password" autocomplete="current-password">
     <p style="color:var(--mut);font-size:.85rem;margin:10px 0 0">Esqueceu a senha? Peça ao administrador do local para redefinir.</p>
@@ -25,7 +25,7 @@
 </main>
 <script type="module">
 import {entrar,obter,recuperarSenha,onUser,MODO} from "./store.js";
-import {destino,msgErro,slug,chaveAcesso,emailEquipe} from "./sessao.js";
+import {destino,msgErro,slug,chaveEmail,chaveAcesso,emailEquipe} from "./sessao.js";
 const $=id=>document.getElementById(id);
 if(MODO==="local")$("modo").innerHTML='<div class="aviso">⚠️ Modo teste (sem Firebase).</div>';
 const msg=(f,t,ok)=>{const m=$(f).querySelector(".msg");m.innerHTML=`<div class="${ok?"ok-msg":"erro"}"></div>`;m.firstChild.textContent=t};
@@ -34,8 +34,8 @@ let auto=true;onUser(u=>{if(auto&&u){auto=false;seguir("fEquipe",u.uid)}auto=fal
 $("irAdmin").onclick=e=>{e.preventDefault();$("fEquipe").hidden=true;$("fAdmin").hidden=false};
 $("irEquipe").onclick=e=>{e.preventDefault();$("fAdmin").hidden=true;$("fEquipe").hidden=false};
 async function loginEquipe(){
-  const sl=slug($("local").value),us=slug($("usuario").value),senha=$("senha").value;
-  if(!sl||!us||!senha){msg("fEquipe","Preencha local, usuário e senha.");return}
+  const sl=chaveEmail($("local").value),us=slug($("usuario").value),senha=$("senha").value;
+  if(!sl||!us||!senha){msg("fEquipe","Preencha o e-mail do administrador, o usuário e a senha.");return}
   try{
     const chave=chaveAcesso(us,sl);
     const ac=await obter("acessos/"+chave);

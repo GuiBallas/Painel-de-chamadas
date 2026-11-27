@@ -9,7 +9,7 @@
     <h2>Código do local</h2>
     <p style="margin:0 0 10px;color:var(--mut)">Digite na TV (Painel) para ela mostrar as chamadas deste local.</p>
     <div class="codigo" id="codigoLocal"></div>
-    <p style="margin:12px 0 0;color:var(--mut)">A equipe entra com o nome do local: <b id="nomeLocal"></b></p>
+    <p style="margin:12px 0 0;color:var(--mut)">A equipe entra com o e-mail do administrador: <b id="nomeLocal"></b></p>
   </div>
   <div class="card">
     <h2>Equipe e acessos</h2>
@@ -37,7 +37,7 @@ const $=id=>document.getElementById(id);
 const perfil=await exigir(["admin"]);
 topo(perfil,"Administração");
 const loc=perfil.loc,B=`locais/${loc}`,sl=perfil.local.slug;
-$("codigoLocal").textContent=formatarCodigo(loc);$("nomeLocal").textContent=perfil.local.nome;
+$("codigoLocal").textContent=formatarCodigo(loc);$("nomeLocal").textContent=perfil.email;
 let ters=[];
 const esc=s=>String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;");
 ouvir(`${B}/terapeutas`,l=>{ters=l.sort((a,b)=>a.nome.localeCompare(b.nome));$("eqTer").innerHTML=ters.map(t=>`<option value="${t.id}">${esc(t.nome)}</option>`).join("");desenharEquipe()});
@@ -56,7 +56,7 @@ $("eqAdd").onclick=async()=>{
     const uid=await criarContaEquipe(emailEquipe(chave,1),senha);
     await definir(`usuarios/${uid}`,{loc,papel,nome,usuario:us,terapeutaId,v:1,criadoEm:Date.now()});
     await definir(`acessos/${chave}`,{loc,v:1});
-    emsg(`Acesso criado. Passe para ${nome}: local "${perfil.local.nome}", usuário "${us}" e a senha provisória.`,true);
+    emsg(`Acesso criado. Passe para ${nome}: e-mail do administrador "${perfil.email}", usuário "${us}" e a senha provisória.`,true);
     ["eqNome","eqUsuario","eqSenha"].forEach(i=>$(i).value="");
   }catch(e){emsg(msgErro(e))}
   $("eqAdd").disabled=false;
